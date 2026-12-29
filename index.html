@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Rx Meds Tracker test build</title>
+<meta name="claude:search" content="Test build of an infusion drug inventory tracker for a multi site clinic. Staff scan each carton at the receiving hub for the clinic it is going to, which puts it on that clinic's manifest and check in queue; a summary page compares cartons scanned with cartons ordered for each clinic; the clinic scans each carton in on arrival. Also stock by site, weekly count, use and waste, weekly order with least waste vial mix, and recall search by lot. Sample data only, no patient data and no prices.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: white side menu, calm light page, navy app controls. The only bright colors are the six clinic colors. */
+:root{color-scheme:light;--bg:#f4f6fa;--panel:#ffffff;--ink:#14233b;--ink2:#33455f;--muted:#55657d;--line:#dfe5ee;--line2:#c9d3e2;--nav:#14233b;
+--ok:#14532d;--okbg:#e3f3e8;--warn:#6b4300;--warnbg:#fde9b8;--bad:#8f1d17;--badbg:#fbe4e2;--info:#1e3a8a;--infobg:#e8effd;
+--sans:'Public Sans',system-ui,Segoe UI,Arial,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;--c:#14233b;--t:#eef1f6;--d:#14233b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+aside{flex:1 1 230px;max-width:100%;background:var(--panel);border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:20px}
+.brand b{display:block;font-size:20px;font-weight:800}
+.brand span{font-size:13px;color:var(--muted)}
+#nav{display:flex;flex-direction:column;gap:2px}
+#nav a{display:block;padding:10px 12px;border-radius:8px;color:var(--ink2);font-weight:500;font-size:15px;text-decoration:none}
+#nav a:hover{background:#eef1f6}
+#nav a.on{background:var(--nav);color:#fff;font-weight:600}
+.sidefoot{margin-top:auto;display:grid;gap:10px;font-size:12px;color:var(--muted);line-height:1.5}
+main{flex:999 1 700px;min-width:0;padding:26px 30px 40px;display:flex;flex-direction:column;gap:18px}
+@media (max-width:980px){aside{border-right:0;border-bottom:1px solid var(--line);padding:14px 16px;gap:12px}#nav{flex-direction:row;overflow-x:auto}#nav a{white-space:nowrap}.sidefoot{margin-top:0;grid-auto-flow:column;align-items:end;justify-content:start}main{padding:18px 16px 32px}}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7aa2f7;outline-offset:2px}
+h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
+.sub{font-size:15px;color:var(--muted);margin:4px 0 0}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px}
+.grow{flex:1 1 280px;min-width:0}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.strip{font-size:13px;color:var(--warn);background:#fff6dd;border:1px solid #f0d48a;border-radius:8px;padding:8px 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:0}
+.card h2{font-size:17px;margin:0 0 8px;font-weight:800}
+.card p.note,.note{color:var(--muted);margin:0 0 10px;font-size:14px;max-width:78ch}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+label{display:grid;gap:3px;font-size:12.5px;color:var(--muted);font-weight:600}
+input,select{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line2);border-radius:8px;padding:9px 10px;min-width:0;min-height:42px}
+input.scan{font-family:var(--mono);width:min(560px,100%)}
+button,a.btn{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line2);background:#fff;color:var(--ink);border-radius:8px;padding:0 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+button.pri,a.btn.pri{background:var(--nav);color:#fff;border-color:var(--nav);font-weight:700}
+button.sm{min-height:34px;padding:0 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid #e6ebf2;vertical-align:middle;white-space:nowrap}
+th{font-size:12.5px;color:var(--muted);font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center;font-variant-numeric:tabular-nums}
+td.w{white-space:normal}
+.mono{font-family:var(--mono);font-size:13px}
+.chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:6px;font-weight:700;background:#eef1f6;color:var(--ink2)}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.bad{background:var(--badbg);color:var(--bad)}.chip.info{background:var(--infobg);color:var(--info)}
+.sc{display:inline-block;padding:4px 10px;border-radius:14px;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
+.tiles{display:flex;flex-wrap:wrap;gap:14px}
+.tile{flex:1 1 150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.tile b{display:block;font-size:34px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--muted)}
+.tile.warn{background:#fff6dd;border-color:#f0d48a}.tile.warn b,.tile.warn span{color:var(--warn)}
+.tile.good{background:var(--okbg);border-color:#b7dcc3}.tile.good b,.tile.good span{color:var(--ok)}
+.msg{padding:11px 14px;border-radius:10px;font-size:14.5px;font-weight:600}
+.msg.ok{background:var(--okbg);color:var(--ok)}.msg.bad{background:var(--badbg);color:var(--bad)}.msg.warn{background:var(--warnbg);color:var(--warn)}
+.card .msg{margin-top:10px}
+pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;margin:10px 0 0}
+.step{font-size:14px;font-weight:700;color:var(--ink2);margin-bottom:8px}
+.pills{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pill{min-height:48px;padding:0 18px;border-radius:24px;border:2px solid var(--c);background:var(--t);color:var(--d);font-size:15px;font-weight:700;gap:10px}
+.pill .k{min-width:28px;height:28px;padding:0 8px;border-radius:14px;background:var(--c);color:#fff;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-right:-10px}
+.pill.on{background:var(--c);color:#fff;font-weight:800;box-shadow:0 0 0 4px var(--t)}
+.pill.on .k{background:#fff;color:var(--d)}
+.hint{font-size:13px;color:var(--muted)}
+.two{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch}
+.col{flex:999 1 460px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.scanbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.scanbox .bar{background:var(--c);color:#fff;padding:12px 22px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:18px;font-weight:800}
+.scanbox .bar .small{font-size:14px;font-weight:600}
+.scanrow{padding:18px 22px;display:flex;flex-wrap:wrap;gap:10px}
+.scanrow input{flex:1 1 280px;min-height:58px;padding:0 16px;border-radius:10px;border:2px solid var(--c);font-size:17px;width:auto}
+.scanrow button{min-height:58px;border-radius:10px;font-size:16px;padding:0 20px}
+.confhead{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.tick{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.pname{font-size:27px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+.facts div{background:var(--bg);border-radius:8px;padding:10px 12px;min-width:0}
+.facts span{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.facts b{font-family:var(--mono);font-size:14px;font-weight:500;white-space:nowrap}
+.units{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #e6ebf2;font-size:14px}
+.units label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.units input{width:84px}
+.cooler{flex:1 1 300px;min-width:0;background:var(--panel);border:1px solid var(--line);border-top:7px solid var(--c);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.cooler .ttl{display:flex;align-items:baseline;gap:10px;color:var(--d);font-weight:800;font-size:17px}
+.cooler .ttl b{font-size:28px}
+.lines{display:flex;flex-direction:column;gap:8px}
+.lot{background:var(--t);border-radius:8px;padding:9px 12px;display:flex;align-items:center;gap:12px}
+.lot .q{font-size:20px;font-weight:800;min-width:28px}
+.lot .nm{font-size:15px;font-weight:700}
+.lot .dt{font-size:13px;color:var(--muted)}
+.cooler .foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--d);font-weight:600}
+.cooler .foot button{min-height:50px;border-radius:10px;border:0;background:var(--d);color:#fff;font-size:15px;font-weight:700;justify-content:center}
+.sum th.c,.sum td.c{padding:9px 6px}
+.sum tbody th{font-weight:400;white-space:normal;padding:9px 14px}
+.sum tbody th button{all:unset;cursor:pointer;display:block}
+.sum tbody th button:focus-visible{outline:3px solid #7aa2f7;outline-offset:2px;border-radius:6px}
+.sum tbody th b{display:block;font-size:15px;font-weight:700}
+.sum tbody th span{font-size:12px;color:var(--muted)}
+.sum tr.f{background:var(--bg)}
+.sum tr.f th,.sum tr.f td{font-weight:700;border-bottom:1px solid #d5dce8}
+.sum td.z{color:#5f6e85}
+.sum tr.open{background:#f8fafd}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v6</span></div>
+  <nav id="nav" aria-label="Screens">
+    <a href="#overview">Overview</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a>
+    <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#log">Log</a>
+  </nav>
+  <div class="sidefoot">
+    <label>Working at <select id="siteSel"></select></label>
+    <button id="resetBtn" class="sm">Reset sample data</button>
+    <div>Sample data. No patient data, no prices. Lots, serials and counts are made up. What you enter stays in this browser.<br>CFHCS Finance, 12/28/26. Internal use only.</div>
+  </div>
+</aside>
+<main id="view"><div class="card"><h2>Loading</h2><p class="note">The app draws here once the page script runs.</p></div></main>
+</div>
+<script>
+// ---------- reference data ----------
+const SITES=[{id:'OC',name:'Orange City',hub:true,c:'#c2410c',t:'#fff1e6',d:'#7c2d12'},{id:'LM',name:'Lake Mary',c:'#1d4ed8',t:'#e8effd',d:'#1e3a8a'},{id:'WG',name:'Winter Garden',c:'#15803d',t:'#e8f6ec',d:'#14532d'},{id:'KS',name:'Kissimmee',c:'#7e22ce',t:'#f4eafd',d:'#581c87'},{id:'TA',name:'TADC Tampa',ph:true,c:'#0f766e',t:'#e3f4f2',d:'#134e4a'},{id:'LL',name:'Lady Lake',ph:true,c:'#be185d',t:'#fde8f1',d:'#831843'}];
+const SITE=Object.fromEntries(SITES.map(s=>[s.id,s]));
+const sv=id=>{const s=SITE[id]||SITE.OC;return `--c:${s.c};--t:${s.t};--d:${s.d}`};
+const siteChip=id=>SITE[id]?`<span class="sc" style="background:${SITE[id].c}">${SITE[id].name}</span>`:esc(id);
+
+// Products not supplied to TADC from the CFHCS accounts (owner's rule on record). A scan for TADC gives a warning, it is not blocked.
+const TADC_NO=['Benlysta IV','Saphnelo','Prolia','Jubbonti','Stoboclo','Bildyos','Evenity'];
+const ACCTS=[{id:'CEN1',name:'Account A',b340:'Yes'},{id:'CEN2',name:'Account B',b340:'Yes'},{id:'CAR',name:'Account C',b340:'Yes'},{id:'MCK',name:'Account D',b340:'To confirm'},{id:'CUR',name:'Account E',b340:'To confirm'},{id:'WB',name:'White bag (not our stock)',b340:'Not ours'}];
+// ndc, product, package as labeled, mg in package, HCPCS, billing units per package
+const ITEMS=[
+['00003218713','Orencia IV','250 mg vial',250,'J0129',25],['00310304000','Saphnelo','300 mg vial',300,'J0491',300],
+['49401010201','Benlysta IV','400 mg vial',400,'J0490',40],['49401010101','Benlysta IV','120 mg vial',120,'J0490',12],
+['57894035001','Simponi Aria','50 mg vial',50,'J1602',50],['00078116861','Cosentyx IV','125 mg vial',125,'J3247',125],
+['55513099802','Evenity','2 x 105 mg pack',210,'J3111',210],['55513071021','Prolia','60 mg syringe',60,'J0897',60],
+['61314024063','Jubbonti','60 mg syringe',60,'Q5136',60],['72606003701','Stoboclo','60 mg syringe',60,'Q5157',60],['78206019301','Bildyos','60 mg syringe',60,'Q5162',60],
+['50474071079','Cimzia','2 x 200 mg syringe kit',400,'J0717',400],['50474070062','Cimzia','2 x 200 mg vial kit',400,'J0717',400],
+['50242013701','Actemra IV','400 mg vial',400,'J3262',400],['50242013601','Actemra IV','200 mg vial',200,'J3262',200],['50242013501','Actemra IV','80 mg vial',80,'J3262',80],
+['65219059420','Tyenne','400 mg vial',400,'Q5135',400],['65219059210','Tyenne','200 mg vial',200,'Q5135',200],['65219059004','Tyenne','80 mg vial',80,'Q5135',80],
+['78206020201','Tofidence','400 mg vial',400,'Q5133',400],['78206020101','Tofidence','200 mg vial',200,'Q5133',200],['78206020001','Tofidence','80 mg vial',80,'Q5133',80],
+['57894003001','Remicade','100 mg vial',100,'J1745',10],['00069080901','Inflectra','100 mg vial',100,'Q5103',10],['78206016201','Renflexis','100 mg vial',100,'Q5104',10],['55513067021','Avsola','100 mg vial',100,'Q5121',10],
+['50242005306','Rituxan','500 mg vial',500,'J9312',50],['50242005121','Rituxan','100 mg vial',100,'J9312',10],
+['00069024901','Ruxience','500 mg vial',500,'Q5119',50],['00069023801','Ruxience','100 mg vial',100,'Q5119',10],
+['63459010450','Truxima','500 mg vial',500,'Q5115',50],['63459010310','Truxima','100 mg vial',100,'Q5115',10],
+['00944270007','Gammagard Liquid','30 g vial',30000,'J1569',60],['00944270006','Gammagard Liquid','20 g vial',20000,'J1569',40],['00944270005','Gammagard Liquid','10 g vial',10000,'J1569',20],['00944270004','Gammagard Liquid','5 g vial',5000,'J1569',10],
+['44206043940','Privigen','40 g vial',40000,'J1459',80],['44206043820','Privigen','20 g vial',20000,'J1459',40],['44206043605','Privigen','5 g vial',5000,'J1459',10],
+['00078073461','Ilaris','150 mg vial',150,'J0638',150]
+].map(a=>({ndc:a[0],product:a[1],pack:a[2],mg:a[3],hcpcs:a[4],bu:a[5]}));
+const ITEM=Object.fromEntries(ITEMS.map(i=>[i.ndc,i]));
+const PRODUCTS=[...new Set(ITEMS.map(i=>i.product))];
+const OUTCOMES=['Used','Wasted','Expired','Returned','Recalled'];
+const siteName=id=>(SITES.find(s=>s.id===id)||{}).name||id;
+const acctName=id=>(ACCTS.find(a=>a.id===id)||{}).name||id;
+const fmtNdc=n=>n.slice(0,5)+'-'+n.slice(5,9)+'-'+n.slice(9);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const day=864e5, now=()=>Date.now();
+const fmtD=t=>{const d=new Date(t);return String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')+'/'+d.getFullYear()};
+const fmtDT=t=>{const d=new Date(t);return fmtD(t)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+
+// Units inside one carton, read from the package description. A carton with more than one unit can be received as partial.
+ITEMS.forEach(i=>{const m=/^(\d+) x /.exec(i.pack);i.units=m?+m[1]:1});
+const iname=n=>esc(ITEM[n].product)+' '+esc(ITEM[n].pack);
+const pname=p=>iname(p.ndc)+(p.units&&p.units<ITEM[p.ndc].units?' <span class="chip warn">Partial, '+p.units+' of '+ITEM[p.ndc].units+'</span>':'');
+const REASONS=['Short shipped','Damaged','Wrong item sent','Arrived warm','Back ordered'];
+
+// ---------- barcode: GS1 DataMatrix as typed by a handheld scanner ----------
+// The 14 digit GTIN on a US drug package holds the 10 digit NDC in positions 4 to 13.
+const NDC10={};ITEMS.forEach(i=>{const n=i.ndc;if(n[0]==='0')NDC10[n.slice(1)]=n;if(n[5]==='0')NDC10[n.slice(0,5)+n.slice(6)]=n;if(n[9]==='0')NDC10[n.slice(0,9)+n.slice(10)]=n});
+function gtinFor(ndc11){const c=Object.keys(NDC10).find(k=>NDC10[k]===ndc11);if(!c)return null;const b='003'+c;let s=0;for(let i=0;i<13;i++)s+=(+b[i])*(i%2===0?3:1);return b+((10-s%10)%10)}
+function parseScan(raw){
+  let s=String(raw||'').trim().replace(/^\]d2/i,'').replace(/<GS>/gi,'\x1d');
+  const out={};
+  if(/\(\d{2}\)/.test(s)){ // human readable form (01)...(17)...(10)...(21)...
+    const re=/\((\d{2})\)([^(]*)/g;let m;while((m=re.exec(s)))out[m[1]]=m[2].trim();
+  }else{
+    let i=0;while(i<s.length){
+      if(s[i]==='\x1d'){i++;continue}
+      const ai=s.substr(i,2);i+=2;
+      if(ai==='00'){out['00']=s.substr(i,18);i+=18}
+      else if(ai==='01'){out['01']=s.substr(i,14);i+=14}
+      else if(ai==='17'){out['17']=s.substr(i,6);i+=6}
+      else if(ai==='10'||ai==='21'){let j=s.indexOf('\x1d',i);if(j<0)j=s.length;out[ai]=s.slice(i,j);i=j}
+      else break;
+    }
+  }
+  if(out['00']&&!out['01'])return {error:'That is a shipping label for a tote or pallet, not a drug carton. Open it and scan the square 2D code on each carton inside.'};
+  if(!out['01']||!/^\d{14}$/.test(out['01']))return {error:'No 14 digit product code found in the scan. Scan the square 2D barcode on the carton.'};
+  if(out['01'][0]!=='0')return {error:'That is a case label. A case has its own serial number and does not list the cartons inside. Open the case and scan each carton, so every carton serial is on record.'};
+  const ndc=NDC10[out['01'].slice(3,13)];
+  let exp=null;if(out['17']&&/^\d{6}$/.test(out['17'])){const y=2000+ +out['17'].slice(0,2),m=+out['17'].slice(2,4),d=+out['17'].slice(4,6)||new Date(y,m,0).getDate();exp=new Date(y,m-1,d).getTime()}
+  return {gtin:out['01'],ndc,exp,lot:out['10']||'',serial:out['21']||'',unknown:!ndc};
+}
+
+// ---------- least waste vial mix ----------
+function vialMix(product,doseMg){
+  const sizes=ITEMS.filter(i=>i.product===product).map(i=>i.mg).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
+  if(!sizes.length||!(doseMg>0))return null;
+  const g=sizes.reduce((a,b)=>{while(b){[a,b]=[b,a%b]}return a});
+  const T=Math.ceil(doseMg/g), max=sizes[sizes.length-1]/g, N=T+max, cnt=new Array(N+1).fill(Infinity), prev=new Array(N+1).fill(-1); cnt[0]=0;
+  for(let t=1;t<=N;t++)for(const s of sizes){const k=s/g;if(k<=t&&cnt[t-k]+1<cnt[t]){cnt[t]=cnt[t-k]+1;prev[t]=s}}
+  for(let t=T;t<=N;t++)if(cnt[t]<Infinity){const mix={};let x=t;while(x>0){mix[prev[x]]=(mix[prev[x]]||0)+1;x-=prev[x]/g}return {mix,total:t*g,waste:t*g-doseMg}}
+  return null;
+}
+const mixText=m=>Object.keys(m.mix).sort((a,b)=>b-a).map(mg=>m.mix[mg]+' x '+(mg>=1000?mg/1000+' g':mg+' mg')).join(' + ');
+
+
+// ---------- state ----------
+let S, ui={site:'OC',dest:'WG',msg:{},countSite:'LM',scanned:{},manifest:null,stockSite:'',stockProd:'',stockStatus:'In stock',recallLot:'',confirmReset:false,last:null,poOpen:false,sumOpen:null};
+const KEY='rxmt_test_v6';
+function seed(){
+  const t=now(), P=[], rnd=(()=>{let x=7;return()=>(x=(x*1103515245+12345)%2147483648)/2147483648})();
+  let n=1000;
+  const OLD='20261216-CFRC', CUR='20261223-CFRC';
+  const add=(ndc,site,qty,lot,expDays,acct,status,man,po,recv)=>{for(let i=0;i<qty;i++)P.push({id:'P'+(n++),ndc,lot,exp:t+expDays*day,serial:String(100000000000+Math.floor(rnd()*899999999999)),acct,po:po||OLD,received:recv||t-7*day,site,man:man||null,status:status||'In stock',units:ITEM[ndc].units,source:acct==='WB'?'White bag':'Buy and bill'})};
+  // stock already on the shelves from the earlier order
+  add('00003218713','OC',12,'ABL4471',410,'CEN1');add('00003218713','LM',15,'ABL4302',300,'CEN1');add('00003218713','KS',8,'ABL4302',300,'CEN1');
+  add('49401010201','LM',4,'7K22B',520,'CEN1');add('49401010101','LM',6,'6M91A',45,'CEN1');add('49401010201','OC',3,'7K22B',520,'CEN1');
+  add('50242013701','OC',2,'B3077',260,'CEN1');add('50242013501','OC',5,'B2981',38,'CEN1');add('50242013601','LM',2,'B3010',200,'CEN1');
+  add('57894035001','WG',8,'PGS2W77',330,'CEN1');
+  add('50474071079','OC',10,'334817',480,'CEN1');add('50474071079','LM',9,'334817',480,'CEN1');add('50474071079','KS',7,'331102',21,'CEN1');add('50474071079','KS',6,'334817',480,'CEN1');
+  add('00310304000','OC',2,'SA4410',600,'CEN1');add('00310304000','LM',1,'SA4410',600,'CEN1');
+  add('61314024063','KS',9,'JB0921',350,'CEN1');add('55513099802','KS',3,'1178042',240,'MCK');
+  add('00944270007','LM',2,'LE12Y044',400,'CEN1');add('00944270006','LM',1,'LE12Y051',400,'CEN1');
+  add('00069024901','OC',4,'HK8813',700,'CEN1');add('00069080901','WG',6,'GX2207',-4,'CEN1');
+  add('65219059420','OC',1,'TY40118',500,'CEN1');add('57894003001','LM',3,'RM5521',420,'WB');
+  // an earlier manifest that already left for Kissimmee and has not been checked in there yet
+  add('00078116861','KS',2,'SCK870',380,'CEN1','Awaiting check in','M1002',OLD,t-26*3600e3);
+  // today's delivery, part way through check in at Orange City
+  const r=t-20*60e3;
+  add('00003218713','OC',2,'ABL4471',610,'CEN1','In stock',null,CUR,r);add('50242013601','OC',2,'B3190',420,'CEN1','In stock',null,CUR,r);
+  add('00003218713','LM',3,'ABL4471',610,'CEN1','Awaiting check in','M2014',CUR,r);add('57894035001','LM',2,'PGS2X01',330,'CEN1','Awaiting check in','M2014',CUR,r);add('00069080901','LM',2,'GX2301',500,'CEN1','Awaiting check in','M2014',CUR,r);
+  add('00003218713','WG',3,'ABL4471',610,'CEN1','Awaiting check in','M2015',CUR,r);add('00003218713','WG',2,'ABL4502',670,'CEN1','Awaiting check in','M2015',CUR,r);
+  add('57894035001','WG',3,'PGS2X01',330,'CEN1','Awaiting check in','M2015',CUR,r);add('00078116861','WG',1,'SCK991',41,'CEN1','Awaiting check in','M2015',CUR,r);
+  add('00003218713','KS',4,'ABL4502',670,'CEN1','Awaiting check in','M2016',CUR,r);add('57894035001','KS',3,'PGS2X01',330,'CEN1','Awaiting check in','M2016',CUR,r);
+  add('50242013601','KS',2,'B3190',420,'CEN1','Awaiting check in','M2016',CUR,r);add('00069080901','KS',3,'GX2301',500,'CEN1','Awaiting check in','M2016',CUR,r);
+  const mk=(id,to,opened,left,how)=>({id,to,opened,left,how,pk:P.filter(p=>p.man===id).map(p=>p.id)});
+  const L=(site,ndc,qty)=>({site,ndc,qty});
+  return {packages:P,cur:CUR,
+    pos:[{id:CUR,acct:'CEN1',placed:t-5*day,finished:null,shorts:[],lines:[L('OC','00003218713',2),L('OC','50242013601',2),L('LM','00003218713',3),L('LM','57894035001',2),L('LM','00069080901',2),L('WG','00003218713',5),L('WG','57894035001',5),L('WG','00078116861',1),L('KS','00003218713',4),L('KS','57894035001',3),L('KS','50242013601',2),L('KS','00069080901',3)]},
+         {id:OLD,acct:'CEN1',placed:t-12*day,finished:t-7*day,shorts:[],lines:[]}],
+    manifests:[mk('M2016','KS',r,null,''),mk('M2015','WG',r,null,''),mk('M2014','LM',r,null,''),mk('M1002','KS',t-26*3600e3,t-24*3600e3,'Pharmacy driver')],
+    lines:[{id:'L1',site:'LM',date:t+5*day,product:'Actemra IV',dose:500,added:t-2*day},{id:'L2',site:'LM',date:t+6*day,product:'Benlysta IV',dose:820,added:t-2*day},
+    {id:'L3',site:'WG',date:t+5*day,product:'Orencia IV',dose:750,added:t-2*day},{id:'L4',site:'KS',date:t+7*day,product:'Simponi Aria',dose:170,added:t-2*day},
+    {id:'L5',site:'LM',date:t+8*day,product:'Gammagard Liquid',dose:35000,added:t-2*day},{id:'L6',site:'OC',date:t+6*day,product:'Saphnelo',dose:300,added:t-2*day}],
+    orderedAt:null,counts:[],log:[{t:r,who:'Sample',act:'Sample data loaded',det:'Delivery '+CUR+' is part way through check in at Orange City'}],seq:3000};
+}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.packages&&j.manifests&&j.pos)return j}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// ---------- the order being checked in ----------
+const curPo=()=>S.pos.find(o=>o.id===S.cur)||S.pos[0];
+const poPk=o=>S.packages.filter(p=>p.po===o.id);
+const ordQty=(o,site,ndc)=>o.lines.filter(l=>l.site===site&&l.ndc===ndc).reduce((a,l)=>a+l.qty,0);
+const shortQty=(o,site,ndc)=>o.shorts.filter(l=>l.site===site&&l.ndc===ndc).reduce((a,l)=>a+l.qty,0);
+// one cell for each clinic and product on the order: ordered, scanned, logged short, still missing, extra
+function poCells(o){const pk=poPk(o),keys=[...new Set([...o.lines.map(l=>l.site+'|'+l.ndc),...pk.map(p=>p.site+'|'+p.ndc)])];
+  return keys.map(k=>{const [site,ndc]=k.split('|'),s=pk.filter(p=>p.site===site&&p.ndc===ndc).length,q=ordQty(o,site,ndc),h=shortQty(o,site,ndc);return {site,ndc,s,o:q,h,gap:Math.max(0,q-s-h),extra:Math.max(0,s-q)}})}
+function orderNeed(){const need={};S.lines.forEach(l=>{const m=vialMix(l.product,l.dose);if(m)Object.keys(m.mix).forEach(mg=>{const it=ITEMS.find(i=>i.product===l.product&&i.mg==mg);const k=l.site+'|'+it.ndc;need[k]=(need[k]||0)+m.mix[mg]})});
+  return Object.keys(need).map(k=>{const [site,ndc]=k.split('|');const on=S.packages.filter(p=>p.ndc===ndc&&p.source==='Buy and bill'&&(p.status==='In stock'||p.status==='Awaiting check in')&&p.site===site).length;return {site,ndc,need:need[k],buy:Math.max(0,need[k]-on)}})}
+
+function log(act,det){S.log.unshift({t:now(),who:siteName(ui.site),act,det});save()}
+const expState=p=>{const d=(p.exp-now())/day;return d<0?'bad':d<=60?'warn':'ok'};
+const expChip=p=>{const d=Math.floor((p.exp-now())/day),c=expState(p);return `<span class="chip ${c}">${fmtD(p.exp)}${c==='bad'?' expired':c==='warn'?' in '+d+' d':''}</span>`};
+const statChip=s=>`<span class="chip ${s==='In stock'?'ok':s==='Awaiting check in'?'warn':s==='Used'?'':'bad'}">${esc(s)}</span>`;
+const waiting=site=>S.packages.filter(p=>p.status==='Awaiting check in'&&(!site||p.site===site));
+const manPk=m=>S.packages.filter(p=>p.man===m.id);
+const manState=m=>{const pk=manPk(m),done=pk.filter(p=>p.status!=='Awaiting check in').length;return !m.left?['warn','Open, still loading at Orange City']:done===pk.length?['ok','Checked in at the clinic']:done?['warn','Partly checked in, '+(pk.length-done)+' still waiting']:['warn','On the way']};
+function openManifest(dest){let m=S.manifests.find(x=>x.to===dest&&!x.left);if(!m){m={id:'M'+(S.seq++),to:dest,opened:now(),left:null,how:'',pk:[]};S.manifests.unshift(m)}return m}
+function manText(m){const pk=manPk(m),lines=group(pk,p=>p.ndc+'|'+p.lot).map(g=>'  '+String(g.length).padStart(3)+'  '+(ITEM[g[0].ndc].product+' '+ITEM[g[0].ndc].pack).padEnd(34)+fmtNdc(g[0].ndc)+'  '+g[0].lot.padEnd(12)+fmtD(g[0].exp));
+  return ['TRANSFER MANIFEST '+m.id,'Shipping party: Central Florida Rheumatology Consultants (CFRC)','From: Orange City, 1639 N Volusia Ave','To: '+(m.to==='TA'?'Tampa Arthritis and Diabetes Center (TADC), Palm Harbor':siteName(m.to))+(m.to==='KS'?', 1205 Central Ave':''),'Opened: '+fmtDT(m.opened)+'   Left Orange City: '+(m.left?fmtDT(m.left)+' by '+m.how:'not yet'),'','  Qty  Product                           NDC            Lot         Expires',...lines,'','Total packages: '+pk.length,'Cooler temperature at packing: ______   Packed by: ____________','Received by: ____________   Date and time: ____________   Temperature on arrival: ______'].join('\n')}
+const inStock=(site)=>S.packages.filter(p=>p.status==='In stock'&&(!site||p.site===site));
+
+
+// ---------- views ----------
+const V={};
+function group(arr,key){const m=new Map();arr.forEach(x=>{const k=key(x);m.has(k)||m.set(k,[]);m.get(k).push(x)});return [...m.values()]}
+const TICK='<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+V.overview=()=>{
+  const st=inStock(), soon=st.filter(p=>expState(p)==='warn'), gone=st.filter(p=>expState(p)==='bad'), wait=waiting(), o=curPo(), gap=poCells(o).reduce((a,c)=>a+c.gap,0);
+  const prods=[...new Set(st.map(p=>ITEM[p.ndc].product))].sort();
+  return `<div class="head"><div class="grow"><h1>Overview</h1><p class="sub">Stock, deliveries and anything that needs attention, across all clinics.</p></div><div class="btns"><a class="btn pri" href="#receive">Check in a delivery</a></div></div>
+  <div class="strip">Test build. Sample data only, no patient data and no prices. Each computer keeps its own copy, so what one person scans does not show up for another.</div>
+  <div class="tiles">
+   <div class="tile"><b>${st.length}</b><span>cartons in stock, all clinics</span></div>
+   <div class="tile"><b>${wait.length}</b><span>scanned at Orange City, waiting for clinic check in</span></div>
+   <div class="tile ${gap?'warn':''}"><b>${gap}</b><span>not scanned yet on order ${esc(o.id)}</span></div>
+   <div class="tile ${soon.length?'warn':''}"><b>${soon.length}</b><span>expire within 60 days</span></div>
+   <div class="tile ${gone.length?'warn':''}"><b>${gone.length}</b><span>expired and still on a shelf</span></div></div>
+  <div class="card"><h2>Stock on hand by product and clinic</h2><p class="note">Cartons checked in and on the shelf. Cartons still waiting for clinic check in are not counted here until the clinic scans them.</p><div class="tw"><table><tr><th>Product</th>${SITES.map(s=>`<th class="c">${siteChip(s.id)}</th>`).join('')}<th class="c">Total</th></tr>
+   ${prods.map(pr=>{const r=SITES.map(s=>st.filter(p=>p.site===s.id&&ITEM[p.ndc].product===pr).length);return `<tr><td><b>${esc(pr)}</b></td>${r.map(x=>`<td class="c">${x||''}</td>`).join('')}<td class="c"><b>${r.reduce((a,b)=>a+b,0)}</b></td></tr>`}).join('')}</table></div></div>
+  <div class="card"><h2>Needs attention</h2><div class="tw"><table><tr><th>What</th><th>Product</th><th>NDC</th><th>Lot</th><th>Clinic</th><th class="n">Cartons</th><th>Expires</th></tr>
+   ${group([...gone,...soon],p=>p.ndc+'|'+p.lot+'|'+p.site).map(g=>{const p=g[0];return `<tr><td>${expState(p)==='bad'?'<span class="chip bad">Expired on shelf</span>':'<span class="chip warn">Short dated</span>'}</td><td>${iname(p.ndc)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${siteChip(p.site)}</td><td class="n">${g.length}</td><td>${expChip(p)}</td></tr>`}).join('')||'<tr><td colspan="7">Nothing short dated or expired.</td></tr>'}</table></div></div>`};
+
+V.receive=()=>{
+  const o=curPo(), d=ui.dest, s=SITE[d], pk=poPk(o), last=S.packages.find(p=>p.id===ui.last), m=S.manifests.find(x=>x.to===d&&!x.left);
+  const here=pk.filter(p=>p.site===d&&(!p.man||!(S.manifests.find(x=>x.id===p.man)||{}).left));
+  const cells=poCells(o).filter(c=>c.site===d), ordN=cells.reduce((a,c)=>a+c.o,0), gapN=cells.reduce((a,c)=>a+c.gap,0);
+  const canUndo=last&&!last.checked&&!last.out&&(last.status==='Awaiting check in'||last.status==='In stock');
+  return `<div class="head"><div class="grow"><h1>Check in today's delivery</h1><p class="sub">Purchase order ${esc(o.id)}. ${esc(acctName(o.acct))}.${o.finished?' Check in finished '+fmtDT(o.finished)+'.':''}</p></div>
+   <div class="btns"><button data-act="togglePo">Change order or account</button><a class="btn pri" href="#summary">All check in summary</a></div></div>
+  ${ui.poOpen?`<div class="card"><h2>Order and account</h2><p class="note">Every scan is recorded against this purchase order and this purchasing account.</p><div class="row">
+    <label>Purchase order<select id="poSel">${S.pos.map(x=>`<option value="${esc(x.id)}" ${x.id===o.id?'selected':''}>${esc(x.id)}${x.finished?' (finished)':''}</option>`).join('')}</select></label>
+    <label>Purchasing account<select id="poAcct">${ACCTS.map(a=>`<option value="${a.id}" ${a.id===o.acct?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <label>Or start a new purchase order<input id="poNew" placeholder="Number on the packing slip"></label><button data-act="poAdd">Start it</button></div>${msg('po')}</div>`:''}
+  <div><div class="step">1. Pick the clinic</div><div class="pills" role="group" aria-label="Clinic the drug is for">
+   ${SITES.map(x=>{const k=pk.filter(p=>p.site===x.id).length;return `<button class="pill ${x.id===d?'on':''}" style="${sv(x.id)}" aria-pressed="${x.id===d}" data-act="pickDest" data-site="${x.id}">${x.name}${k?`<span class="k">${k}</span>`:''}</button>`}).join('')}
+   <span class="hint">The number is cartons scanned so far on this order.</span></div></div>
+  <div class="two"><div class="col">
+   <div class="scanbox" style="${sv(d)}"><div class="bar"><div class="grow">2. Scanning for ${s.name}</div><div class="small">${d==='OC'?'Stays on the Orange City shelf':m?'Manifest '+m.id:'A manifest opens with the first scan'}</div></div>
+    <div class="scanrow"><input id="rcvScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="rcv">Add</button><button data-act="rcvDemo">Simulate a scan</button></div></div>
+   ${msg('rcv')}
+   ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:${SITE[last.site].c}">${TICK}</div>
+     <div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Carton ${pk.filter(p=>p.site===last.site).length} for ${siteName(last.site)}. ${last.site==='OC'?'On the Orange City shelf.':'Waiting for check in there.'}</div></div>
+     ${canUndo?'<button data-act="undo">Undo</button>':''}</div>
+    <div class="facts"><div><span>NDC</span><b>${fmtNdc(last.ndc)}</b></div><div><span>Lot</span><b>${esc(last.lot)}</b></div><div><span>Expires</span><b>${fmtD(last.exp)}</b></div><div><span>Serial</span><b>${esc(last.serial)}</b></div></div>
+    ${ITEM[last.ndc].units>1?`<div class="units"><span>This carton holds ${ITEM[last.ndc].units}. Is it full?</span><label>Units inside <input id="unitsIn" type="number" min="1" max="${ITEM[last.ndc].units}" value="${last.units}"></label><button class="sm" data-act="unitsSet">Save count</button>${last.units<ITEM[last.ndc].units?'<span class="chip warn">Partial carton</span>':'<span class="chip ok">Full carton</span>'}</div>`:''}
+    </div>`:`<div class="card"><h2>Nothing scanned in this session yet</h2><p class="note">Scan the square 2D code on each carton, one carton at a time. Case labels and tote labels are refused, because they do not carry the carton serial numbers. No scanner at hand? Use Simulate a scan.</p></div>`}
+   <div class="btns"><a class="btn" href="#summary">Log a short or damaged line</a></div>
+  </div>
+  <div class="cooler" style="${sv(d)}"><div class="ttl"><div class="grow">${d==='OC'?'On the Orange City shelf':'In the '+s.name+' cooler'}</div><b>${here.length}</b></div>
+   <div class="hint">One line for each lot, from this order.</div>
+   <div class="lines">${group(here,p=>p.ndc+'|'+p.lot).map(g=>{const p=g[0],e=expState(p),dd=Math.floor((p.exp-now())/day);return `<div class="lot"><div class="q">${g.length}</div><div class="grow"><div class="nm">${iname(p.ndc)}</div><div class="dt">Lot ${esc(p.lot)}, expires ${fmtD(p.exp)}</div>${e==='warn'?`<span class="chip warn">Short dated, expires in ${dd} days</span>`:e==='bad'?'<span class="chip bad">Expired</span>':''}</div></div>`}).join('')||'<div class="hint">Nothing scanned for this clinic yet.</div>'}</div>
+   <div class="foot"><div>${ordN?s.name+' ordered '+ordN+' cartons on this order. '+(gapN?gapN+' not scanned yet.':'All accounted for.'):'Nothing was ordered for '+s.name+' on this order.'}</div>
+   ${d!=='OC'&&m&&manPk(m).length?'<button data-act="closeCooler">Close cooler and show manifest</button>':''}</div></div></div>`};
+
+V.summary=()=>{
+  const o=curPo(), pk=poPk(o), cells=poCells(o), ndcs=[...new Set(cells.map(c=>c.ndc))].sort((a,b)=>(ITEM[a].product+ITEM[a].mg).localeCompare(ITEM[b].product+ITEM[b].mg));
+  const cell=(site,ndc)=>cells.find(c=>c.site===site&&c.ndc===ndc)||{s:0,o:0,h:0,gap:0,extra:0};
+  const tot=k=>cells.reduce((a,c)=>a+c[k],0), siteTot=(site,k)=>cells.filter(c=>c.site===site).reduce((a,c)=>a+c[k],0);
+  const show=c=>c.gap?`<span class="chip warn">${c.s} of ${c.o}</span>`:c.h?`<span class="chip">${c.s} of ${c.o}, short logged</span>`:c.extra&&c.o?`<span class="chip info">${c.s}, ${c.extra} extra</span>`:c.extra?`<span class="chip info">${c.s}, not ordered</span>`:String(c.s);
+  const td=(c,b)=>`<td class="c ${!c.s&&!c.o?'z':''}">${b?'<b>'+show(c)+'</b>':show(c)}</td>`;
+  const gap=tot('gap'), extra=tot('extra'), used=SITES.filter(s=>siteTot(s.id,'s')).length, firstGap=cells.find(c=>c.gap);
+  const noOrder=!o.lines.length;
+  return `<div class="head"><div class="grow"><h1>All check in summary</h1><p class="sub">Purchase order ${esc(o.id)}. ${esc(acctName(o.acct))}. Count the boxes against these totals.</p></div>
+   <div class="btns"><a class="btn" href="#receive">Back to scanning</a></div></div>
+  ${noOrder?'<div class="msg warn">No order was saved by clinic for this purchase order, so this page shows what was scanned but cannot show what is missing. Orders placed on the Order need screen are saved by clinic.</div>':''}
+  ${o.finished?`<div class="msg ok">Check in finished ${fmtDT(o.finished)}.</div>`:''}
+  <div class="tiles"><div class="tile"><b>${tot('o')}</b><span>cartons ordered on this purchase order</span></div>
+   <div class="tile"><b>${pk.length}</b><span>cartons scanned in, across ${used} ${used===1?'clinic':'clinics'}</span></div>
+   <div class="tile ${gap?'warn':'good'}"><b>${gap}</b><span>${gap?'not scanned yet'+(firstGap?', first: '+ITEM[firstGap.ndc].product+' for '+siteName(firstGap.site):''):'nothing missing'}</span></div>
+   ${tot('h')?`<div class="tile"><b>${tot('h')}</b><span>logged as short or damaged</span></div>`:''}${extra?`<div class="tile"><b>${extra}</b><span>scanned but not on the order</span></div>`:''}</div>
+  <div class="card" style="padding:0"><div class="tw"><table class="sum"><thead><tr><th style="padding-left:14px">Product</th>${SITES.map(s=>`<th class="c">${siteChip(s.id)}</th>`).join('')}<th class="c">Total</th></tr></thead><tbody>
+   ${ndcs.map(n=>{const lots=new Set(pk.filter(p=>p.ndc===n).map(p=>p.lot)).size,row={s:0,o:0,h:0,gap:0,extra:0};SITES.forEach(s=>{const c=cell(s.id,n);for(const k in row)row[k]+=c[k]});
+     return `<tr class="${ui.sumOpen===n?'open':''}"><th scope="row"><button data-act="sumOpen" data-ndc="${n}" aria-expanded="${ui.sumOpen===n}"><b>${iname(n)}</b><span>NDC ${fmtNdc(n)}, ${lots} ${lots===1?'lot':'lots'}. ${ui.sumOpen===n?'Hide cartons':'Show cartons'}</span></button></th>${SITES.map(s=>td(cell(s.id,n))).join('')}${td(row,true)}</tr>`}).join('')||'<tr><td colspan="8" style="padding:14px">Nothing ordered and nothing scanned on this purchase order yet.</td></tr>'}
+   <tr class="f"><th scope="row">Scanned in</th>${SITES.map(s=>`<td class="c">${siteTot(s.id,'s')}</td>`).join('')}<td class="c">${tot('s')}</td></tr>
+   <tr class="f"><th scope="row">Ordered</th>${SITES.map(s=>`<td class="c">${siteTot(s.id,'o')}</td>`).join('')}<td class="c">${tot('o')}</td></tr>
+   ${tot('h')?`<tr class="f"><th scope="row">Logged short or damaged</th>${SITES.map(s=>`<td class="c">${siteTot(s.id,'h')}</td>`).join('')}<td class="c">${tot('h')}</td></tr>`:''}
+   <tr class="f"><th scope="row">Difference</th>${SITES.map(s=>{const g=siteTot(s.id,'gap'),x=siteTot(s.id,'extra');return `<td class="c">${g?`<span class="chip warn">${g} short</span>`:''}${x?` <span class="chip info">${x} extra</span>`:''}${!g&&!x?'0':''}</td>`}).join('')}<td class="c">${gap?`<span class="chip warn">${gap} short</span>`:''}${extra?` <span class="chip info">${extra} extra</span>`:''}${!gap&&!extra?'0':''}</td></tr>
+   <tr><th scope="row" style="font-weight:700">Manifest</th>${SITES.map(s=>{const ms=[...new Set(pk.filter(p=>p.site===s.id&&p.man).map(p=>p.man))].map(id=>S.manifests.find(m=>m.id===id)).filter(Boolean);return `<td class="c" style="font-size:12px;font-weight:600;color:var(--ink2)">${s.hub?(siteTot(s.id,'s')?'Stays here':'None'):ms.map(m=>m.id+(m.left?' left':' open')).join(', ')||'None'}</td>`}).join('')}<td></td></tr>
+  </tbody></table></div></div>
+  ${ui.sumOpen&&ITEM[ui.sumOpen]?`<div class="card"><h2>${iname(ui.sumOpen)}: every carton on this order</h2><div class="tw"><table><tr><th>Clinic</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Manifest</th><th>Status</th></tr>
+   ${pk.filter(p=>p.ndc===ui.sumOpen).sort((a,b)=>a.site.localeCompare(b.site)||a.lot.localeCompare(b.lot)).map(p=>`<tr><td>${siteChip(p.site)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td class="mono">${p.man||''}</td><td>${statChip(p.status)}</td></tr>`).join('')||'<tr><td colspan="7">None scanned yet.</td></tr>'}</table></div></div>`:''}
+  <div class="head"><div class="grow note" style="margin:0">Yellow means fewer cartons were scanned than ordered. Scan them, or log them as short, before you finish. Blue means a carton was scanned that is not on the order. Click a product to see each lot and serial.</div>
+   <div class="btns">${gap&&!o.finished?`<button data-act="shortAll">Log ${gap} as short</button>`:''}<button class="pri" data-act="finish" ${gap||o.finished||!pk.length?'disabled':''}>Finish check in</button></div></div>
+  ${msg('sum')}
+  <div class="card"><h2>Log a short or damaged line</h2><p class="note">Use this when a carton on the order did not arrive or cannot be used. It closes the gap on this page and stays on record against the purchase order.</p>
+   <div class="row"><label>Clinic<select id="shSite">${SITES.map(s=>`<option value="${s.id}" ${firstGap&&firstGap.site===s.id?'selected':''}>${s.name}</option>`).join('')}</select></label>
+   <label>Product<select id="shNdc">${(ndcs.length?ndcs:ITEMS.map(i=>i.ndc)).map(n=>`<option value="${n}" ${firstGap&&firstGap.ndc===n?'selected':''}>${iname(n)}</option>`).join('')}</select></label>
+   <label>Cartons<input id="shQty" type="number" min="1" value="${firstGap?firstGap.gap:1}" style="width:100px"></label>
+   <label>Reason<select id="shWhy">${REASONS.map(r=>`<option>${r}</option>`).join('')}</select></label><button data-act="shortSave">Log it</button></div>
+   ${o.shorts.length?`<div class="tw" style="margin-top:12px"><table><tr><th>When</th><th>Clinic</th><th>Product</th><th class="n">Cartons</th><th>Reason</th><th></th></tr>${o.shorts.map((l,i)=>`<tr><td>${fmtDT(l.t)}</td><td>${siteChip(l.site)}</td><td>${iname(l.ndc)}</td><td class="n">${l.qty}</td><td>${esc(l.why)}</td><td><button class="sm" data-act="shortDel" data-i="${i}">Remove</button></td></tr>`).join('')}</table></div>`:''}</div>`};
+
+V.stock=()=>{
+  let list=S.packages.filter(p=>(!ui.stockSite||p.site===ui.stockSite)&&(!ui.stockProd||ITEM[p.ndc].product===ui.stockProd)&&(!ui.stockStatus||p.status===ui.stockStatus));
+  list=list.slice().sort((a,b)=>a.exp-b.exp);
+  return `<div class="card"><h2>Packages</h2><p class="note">Every package has one row from receipt to its final outcome. Sorted with the shortest dated first.</p>
+  <div class="row"><label>Site<select id="fSite"><option value="">All sites</option>${SITES.map(s=>`<option value="${s.id}" ${ui.stockSite===s.id?'selected':''}>${s.name}</option>`).join('')}</select></label>
+  <label>Product<select id="fProd"><option value="">All products</option>${PRODUCTS.map(p=>`<option ${ui.stockProd===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+  <label>Status<select id="fStat"><option value="">Any status</option>${['In stock','Awaiting check in',...OUTCOMES].map(s=>`<option ${ui.stockStatus===s?'selected':''}>${s}</option>`).join('')}</select></label>
+  <span class="chip">${list.length} packages</span></div>
+  <div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Site</th><th>Manifest</th><th>Stock type</th><th>Account</th><th>Status</th></tr>
+  ${list.slice(0,150).map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td class="mono">${p.man||''}</td><td>${p.source==='White bag'?'<span class="chip warn">White bag</span>':'Buy and bill'}</td><td>${esc(acctName(p.acct))}</td><td>${statChip(p.status)}</td></tr>`).join('')||'<tr><td colspan="10">No packages match.</td></tr>'}</table></div>${list.length>150?'<p class="note">Showing the first 150.</p>':''}</div>`};
+
+V.manifests=()=>`<div class="card"><h2>Manifests from Orange City</h2><p class="note">A manifest opens for a clinic with the first scan and fills as more cartons are scanned for that clinic. When the driver or the FedEx box leaves, mark it as left. The clinic then checks it in on the Clinic check in tab.</p>
+  <div class="tw"><table><tr><th>Manifest</th><th>To</th><th>Opened</th><th class="n">Packages</th><th class="n">Checked in</th><th>Status</th><th>Left Orange City</th><th></th></tr>
+  ${S.manifests.map(m=>{const pk=manPk(m),st=manState(m);return `<tr><td class="mono">${m.id}</td><td>${siteChip(m.to)}</td><td>${fmtDT(m.opened)}</td><td class="n">${pk.length}</td><td class="n">${pk.filter(p=>p.status!=='Awaiting check in').length}</td><td><span class="chip ${st[0]}">${st[1]}</span></td><td>${m.left?fmtDT(m.left)+', '+esc(m.how):`<select id="how_${m.id}"><option>Pharmacy driver</option><option>Tampa driver</option><option>Staff drive</option><option>FedEx</option></select> <button class="pri sm" data-act="manLeft" data-id="${m.id}">Mark as left</button>`}</td><td><button class="sm" data-act="manShow" data-id="${m.id}">Show manifest</button></td></tr>`}).join('')||'<tr><td colspan="8">No manifests yet. They open when a carton is scanned for a clinic.</td></tr>'}</table></div>${msg('man')}
+  ${ui.manifest?`<pre class="man" id="manText">${esc(ui.manifest)}</pre><div class="row" style="margin-top:8px"><button data-act="copyMan">Copy manifest</button></div>`:''}</div>`;
+
+
+V.checkin=()=>{
+  const site=ui.site, clinics=SITES.filter(s=>!s.hub);
+  const pills=`<div><div class="step">Which clinic is checking in?</div><div class="pills" role="group" aria-label="Clinic checking in">${clinics.map(x=>{const k=waiting(x.id).length;return `<button class="pill ${x.id===site?'on':''}" style="${sv(x.id)}" aria-pressed="${x.id===site}" data-act="pickSite" data-site="${x.id}">${x.name}${k?`<span class="k">${k}</span>`:''}</button>`}).join('')}<span class="hint">The number is cartons waiting for check in.</span></div></div>`;
+  if(site==='OC')return `<div class="head"><div class="grow"><h1>Clinic check in</h1><p class="sub">For the clinic that receives the delivery. Orange City stock is on the shelf as soon as it is scanned.</p></div></div>${pills}
+   <div class="card"><h2>Waiting at each clinic</h2><div class="tw"><table><tr><th>Clinic</th><th class="n">Waiting for check in</th><th>Manifests</th></tr>${clinics.map(s=>{const w=waiting(s.id);return `<tr><td>${siteChip(s.id)}</td><td class="n">${w.length?'<span class="chip warn">'+w.length+'</span>':'0'}</td><td class="mono">${[...new Set(w.map(p=>p.man))].join(', ')}</td></tr>`}).join('')}</table></div></div>`;
+  const q=waiting(site), mans=[...new Set(q.map(p=>p.man))].map(id=>S.manifests.find(m=>m.id===id)).filter(Boolean);
+  return `<div class="head"><div class="grow"><h1>Check in at ${siteName(site)}</h1><p class="sub">These cartons were scanned for ${siteName(site)} at Orange City, so they are already in the queue. Anything left in the queue did not arrive.</p></div></div>${pills}
+  <div class="scanbox" style="${sv(site)}"><div class="bar"><div class="grow">Scan each carton as it comes out of the cooler</div><div class="small">${q.length} waiting</div></div>
+   <div class="scanrow"><input id="ciScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="ci">Check in</button><button data-act="ciDemo" ${q.length?'':'disabled'}>Simulate scanning the next carton</button></div></div>
+  ${msg('ci')}
+  ${mans.map(m=>{const pk=q.filter(p=>p.man===m.id);return `<div class="card"><h2>Manifest ${m.id}</h2><p class="note">${m.left?'Left Orange City '+fmtDT(m.left)+' by '+esc(m.how)+'.':'Still being loaded at Orange City. It has not left yet.'}</p>
+   <div class="tw"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Status</th></tr>${pk.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${statChip(p.status)}</td></tr>`).join('')}</table></div>
+   <div class="row" style="margin-top:10px"><button data-act="ciAll" data-id="${m.id}">Check in all ${pk.length} without scanning</button></div></div>`}).join('')||'<div class="card"><h2>Queue is empty</h2><p class="note">Nothing is waiting for check in at '+siteName(site)+'.</p></div>'}`};
+
+V.count=()=>{
+  const exp=inStock(ui.countSite), sc=ui.scanned, miss=exp.filter(p=>!sc[p.id]);
+  return `<div class="card"><h2>Weekly count</h2><p class="note">The site nurse scans every package on the shelf. The app compares the scans with what it expects to be there and lists the differences.</p>
+  <div class="row"><label>Site<select id="cntSite">${SITES.map(s=>`<option value="${s.id}" ${ui.countSite===s.id?'selected':''}>${s.name}</option>`).join('')}</select></label>
+  <label>Scan<input id="cntScan" class="scan" placeholder="Scan each package, then Enter" autocomplete="off"></label><button data-act="cntScan">Add scan</button><button data-act="cntDemo">Simulate scanning the shelf</button><button class="pri" data-act="cntSave">Save count</button></div>
+  <div class="row" style="margin-top:10px"><span class="chip">Expected ${exp.length}</span><span class="chip ok">Scanned ${exp.length-miss.length}</span><span class="chip ${miss.length?'bad':'ok'}">Not scanned ${miss.length}</span><span class="chip ${ui.extra&&ui.extra.length?'bad':'ok'}">Unexpected ${(ui.extra||[]).length}</span></div>${msg('cnt')}</div>
+  <div class="card"><h2>Not scanned yet at ${siteName(ui.countSite)}</h2><div class="tw"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Expires</th></tr>
+  ${miss.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${expChip(p)}</td></tr>`).join('')||'<tr><td colspan="5">Every expected package has been scanned.</td></tr>'}</table></div></div>
+  <div class="card"><h2>Saved counts</h2><div class="tw"><table><tr><th>When</th><th>Site</th><th class="n">Expected</th><th class="n">Scanned</th><th class="n">Missing</th><th class="n">Unexpected</th></tr>
+  ${S.counts.map(c=>`<tr><td>${fmtDT(c.t)}</td><td>${siteChip(c.site)}</td><td class="n">${c.exp}</td><td class="n">${c.sc}</td><td class="n">${c.miss}</td><td class="n">${c.extra}</td></tr>`).join('')||'<tr><td colspan="6">No counts saved yet.</td></tr>'}</table></div></div>`};
+
+V.outcomes=()=>{
+  const here=inStock(ui.site).slice().sort((a,b)=>a.exp-b.exp);
+  return `<div class="card"><h2>Use and waste at ${siteName(ui.site)}</h2><p class="note">Scan the package at the chair, or pick it from the list, and record what happened to it. This release holds no patient field. Tying the dose to a patient comes with the PA release, once hosting and access are settled.</p>
+  <div class="row"><label>Scan<input id="outScan" class="scan" placeholder="Scan the package, then Enter" autocomplete="off"></label>
+  <label>Or pick<select id="outPick"><option value="">Choose a package</option>${here.map(p=>`<option value="${p.id}">${pname(p)}, lot ${esc(p.lot)}, serial ending ${esc(p.serial.slice(-4))}</option>`).join('')}</select></label>
+  <label>Outcome<select id="outWhat">${OUTCOMES.map(o=>`<option>${o}</option>`).join('')}</select></label>
+  <label>Amount given, mg<input id="outGiven" type="number" min="0" style="width:120px"></label><label>Amount wasted, mg<input id="outWaste" type="number" min="0" style="width:120px"></label>
+  <button class="pri" data-act="outSave">Record</button></div>${msg('out')}</div>
+  <div class="card"><h2>Recent outcomes</h2><div class="tw"><table><tr><th>When</th><th>Site</th><th>Product</th><th>NDC</th><th>Lot</th><th>Outcome</th><th class="n">Given mg</th><th class="n">Wasted mg</th></tr>
+  ${S.packages.filter(p=>p.out).sort((a,b)=>b.out.t-a.out.t).slice(0,25).map(p=>`<tr><td>${fmtDT(p.out.t)}</td><td>${siteChip(p.site)}</td><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${statChip(p.status)}</td><td class="n">${p.out.given??''}</td><td class="n">${p.out.waste??''}</td></tr>`).join('')||'<tr><td colspan="8">No outcomes recorded yet.</td></tr>'}</table></div></div>`};
+
+V.order=()=>{
+  const lines=S.lines.slice().sort((a,b)=>a.date-b.date), need={};
+  lines.forEach(l=>{const m=vialMix(l.product,l.dose);l._m=m;if(m)Object.keys(m.mix).forEach(mg=>{const it=ITEMS.find(i=>i.product===l.product&&i.mg==mg);const k=l.site+'|'+it.ndc;need[k]=(need[k]||0)+m.mix[mg]})});
+  const rows=Object.keys(need).map(k=>{const [site,ndc]=k.split('|');const on=S.packages.filter(p=>p.ndc===ndc&&p.source==='Buy and bill'&&(p.status==='In stock'||p.status==='Awaiting check in')&&p.site===site).length;return {site,ndc,need:need[k],on,buy:Math.max(0,need[k]-on)}}).sort((a,b)=>a.site.localeCompare(b.site));
+  return `<div class="card"><h2>Next week's doses</h2><p class="note">One line per scheduled dose: site, date, product and dose. No patient field. In the working app these lines come from the eCW schedule export. Each line shows the vial mix with the least waste.</p>
+  <div class="row"><label>Site<select id="olSite">${SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select></label><label>Infusion date<input id="olDate" type="date"></label>
+  <label>Product<select id="olProd">${PRODUCTS.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label>Dose, mg<input id="olDose" type="number" min="1" style="width:120px"></label><button class="pri" data-act="olAdd">Add dose</button></div>${msg('ol')}
+  <div class="tw" style="margin-top:10px"><table><tr><th>Date</th><th>Site</th><th>Product</th><th class="n">Dose mg</th><th>Least waste vial mix</th><th class="n">Waste mg</th><th></th><th></th></tr>
+  ${lines.map(l=>`<tr><td>${fmtD(l.date)}</td><td>${siteChip(l.site)}</td><td>${esc(l.product)}</td><td class="n">${l.dose.toLocaleString()}</td><td>${l._m?mixText(l._m):'No vial sizes on file'}</td><td class="n">${l._m?l._m.waste.toLocaleString():''}</td><td>${S.orderedAt&&l.added>S.orderedAt?'<span class="chip bad">Late add, order again</span>':''}</td><td><button class="sm" data-act="olDel" data-id="${l.id}">Remove</button></td></tr>`).join('')||'<tr><td colspan="8">No doses entered.</td></tr>'}</table></div></div>
+  <div class="card"><h2>What to order</h2><p class="note">Placing the order saves these quantities by clinic, so the check in summary can show what is missing when the delivery arrives. Packages needed for the doses above, less buy and bill stock already at that site or waiting for check in there. White bag stock is not counted. Order cutoff is Wednesday 1:00 pm.</p>
+  <div class="tw"><table><tr><th>Site</th><th>Product</th><th>NDC</th><th class="n">Needed</th><th class="n">On hand or on the way</th><th class="n">To order</th></tr>
+  ${rows.map(r=>`<tr><td>${siteChip(r.site)}</td><td>${esc(ITEM[r.ndc].product)} ${esc(ITEM[r.ndc].pack)}</td><td class="mono">${fmtNdc(r.ndc)}</td><td class="n">${r.need}</td><td class="n">${r.on}</td><td class="n">${r.buy?'<span class="chip warn">'+r.buy+'</span>':'<span class="chip ok">0</span>'}</td></tr>`).join('')||'<tr><td colspan="6">Nothing to order.</td></tr>'}</table></div>
+  <div class="row" style="margin-top:10px"><button class="pri" data-act="olPlaced">Place this order and save it by clinic</button>${S.orderedAt?`<span class="chip ok">Order placed ${fmtDT(S.orderedAt)}</span>`:'<span class="chip warn">Order not placed yet</span>'}</div></div>`};
+
+V.recall=()=>{
+  const q=(ui.recallLot||'').trim().toUpperCase(), hit=q?S.packages.filter(p=>p.lot.toUpperCase().includes(q)):[];
+  return `<div class="card"><h2>Recall search by lot</h2><p class="note">Type a lot number to see every package of that lot, where it is now and what happened to it. A search with no result is logged, so there is a record of the negative check.</p>
+  <div class="row"><label>Lot number<input id="rcLot" value="${esc(ui.recallLot||'')}" placeholder="Try 334817"></label><button class="pri" data-act="rcGo">Search</button>${hit.some(p=>p.status==='In stock')?`<button data-act="rcPull">Mark the in stock packages as Recalled</button>`:''}</div>${msg('rc')}
+  ${q?`<div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Site</th><th>Status</th><th>Received</th></tr>${hit.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${fmtD(p.received)}</td></tr>`).join('')||'<tr><td colspan="7">No package with that lot has ever been received.</td></tr>'}</table></div>`:''}</div>`};
+
+V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Built from the buy and bill lines on the Distributor Master for the last twelve months. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Package</th><th>NDC</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
+ <div class="card"><h2>Purchasing accounts</h2><p class="note">Every package carries the account it was bought on, so stock bought on different accounts stays apart and a change of account shows up package by package.</p><div class="tw"><table><tr><th>Account</th><th>Set up</th></tr>${ACCTS.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.b340==='Yes'?'<span class="chip ok">Yes</span>':'<span class="chip warn">'+a.b340+'</span>'}</td></tr>`).join('')}</table></div></div>`;
+
+V.log=()=>`<div class="card"><h2>Activity log</h2><p class="note">Every action is recorded with the time and the site it was done from. The working app will record the signed in user.</p><div class="tw"><table><tr><th>When</th><th>From</th><th>Action</th><th>Detail</th></tr>${S.log.slice(0,200).map(l=>`<tr><td>${fmtDT(l.t)}</td><td>${esc(l.who)}</td><td>${esc(l.act)}</td><td class="w">${esc(l.det)}</td></tr>`).join('')}</table></div></div>`;
+
+
+const msg=k=>ui.msg[k]?`<div class="msg ${ui.msg[k][0]}" role="status">${esc(ui.msg[k][1])}</div>`:'';
+function say(k,kind,text){ui.msg={[k]:[kind,text]}}
+
+// ---------- actions ----------
+function receive(raw){
+  const r=parseScan(raw); if(r.error)return say('rcv','bad',r.error);
+  if(r.unknown)return say('rcv','bad','This product is not on the item list yet (product code '+r.gtin+', NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. It needs adding under Items and accounts first.');
+  if(!r.serial||!r.lot)return say('rcv','bad','That scan has no '+(!r.serial?'serial number':'lot number')+'. Scan the square 2D code on the carton, not the straight line barcode. Nothing was added.');
+  if(S.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rcv','warn','That carton was already scanned (same serial number). Nothing was added.');
+  const o=curPo(),dest=ui.dest,it=ITEM[r.ndc],man=dest==='OC'?null:openManifest(dest);
+  const before=poPk(o).filter(p=>p.site===dest&&p.ndc===r.ndc).length, q=ordQty(o,dest,r.ndc);
+  const p={id:'P'+(S.seq++),ndc:r.ndc,lot:r.lot,exp:r.exp||now()+365*day,serial:r.serial,acct:o.acct,po:o.id,received:now(),site:dest,man:man&&man.id,status:man?'Awaiting check in':'In stock',units:it.units,source:o.acct==='WB'?'White bag':'Buy and bill'};
+  S.packages.push(p); if(man)man.pk.push(p.id); ui.last=p.id;
+  log('Scanned at Orange City',it.product+' '+it.pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+', order '+o.id+', on '+acctName(o.acct)+(man?', for '+siteName(dest)+' on manifest '+man.id:', onto the Orange City shelf'));
+  const w=[];
+  if(!r.exp)w.push('No expiration date was in the scan, so one year from today was filled in. Check the carton.');
+  if(p.exp<now())w.push('This carton is already expired.');else if(p.exp<now()+60*day)w.push('Short dated: expires '+fmtD(p.exp)+'. Check before sending.');
+  if(dest==='TA'&&TADC_NO.includes(it.product))w.push(it.product+' is on the list of products not supplied to TADC.');
+  if(o.lines.length&&!q)w.push(it.product+' '+it.pack+' was not ordered for '+siteName(dest)+' on this purchase order. Check you picked the right clinic.');
+  else if(o.lines.length&&before>=q)w.push(siteName(dest)+' ordered '+q+' and this is carton '+(before+1)+'.');
+  if(w.length)say('rcv','warn','Added, but check: '+w.join(' '));
+}
+function demoScan(){
+  const o=curPo(), g=poCells(o).filter(c=>c.site===ui.dest&&c.gap), it=g.length?ITEM[g[0].ndc]:ITEMS[Math.floor(Math.random()*12)];
+  const same=poPk(o).filter(p=>p.ndc===it.ndc), ref=same.length&&Math.random()<.75?same[same.length-1]:null;
+  const d=new Date(ref?ref.exp:now()+(200+Math.random()*500)*day), yymmdd=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  return '(01)'+gtinFor(it.ndc)+'(17)'+yymmdd+'(10)'+(ref?ref.lot:'LT'+Math.floor(1000+Math.random()*8999))+'(21)'+String(Math.floor(1e11+Math.random()*8e11));
+}
+function checkIn(p){p.status='In stock';p.checked=now();log('Checked in at clinic',ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+', manifest '+p.man+', at '+siteName(p.site))}
+function findByScan(raw){const r=parseScan(raw);if(r.error||!r.ndc)return null;return S.packages.find(p=>p.ndc===r.ndc&&p.serial===r.serial)||null}
+const scanFor=p=>'(01)'+gtinFor(p.ndc)+'(21)'+p.serial;
+const ACT={
+  rcv(){const v=document.getElementById('rcvScan').value;if(!v.trim())return say('rcv','bad','Scan a package first.');receive(v)},
+  rcvDemo(){receive(demoScan())},
+  rcvShort(){log('Receiving exception','Short or damaged line noted on PO '+(document.getElementById('rcvPo').value||''));say('rcv','warn','Exception logged against the purchase order. In the working app this opens a form for the product, quantity short and reason.')},
+  pickDest(el){ui.dest=el.dataset.site},
+  manLeft(el){const m=S.manifests.find(x=>x.id===el.dataset.id);if(!manPk(m).length)return say('man','bad','That manifest has no packages on it.');m.how=document.getElementById('how_'+m.id).value;m.left=now();ui.manifest=manText(m);log('Manifest left Orange City',m.id+': '+manPk(m).length+' packages to '+siteName(m.to)+' by '+m.how);say('man','ok','Manifest '+m.id+' marked as left. The next scan for '+siteName(m.to)+' opens a new manifest.')},
+  manShow(el){ui.manifest=manText(S.manifests.find(x=>x.id===el.dataset.id))},
+  copyMan(){try{navigator.clipboard.writeText(ui.manifest).then(()=>{say('man','ok','Manifest copied.');render()}).catch(()=>{say('man','warn','Copy was blocked. Select the manifest text and copy it by hand.');render()})}catch(e){say('man','warn','Copy was blocked. Select the manifest text and copy it by hand.')}},
+  ci(){const v=document.getElementById('ciScan').value;if(!v.trim())return say('ci','bad','Scan a carton first.');const p=findByScan(v);
+    if(!p)return say('ci','bad','That carton was never scanned at Orange City, so it is not in any queue. Set it aside and call the pharmacy team.');
+    if(p.status!=='Awaiting check in')return say('ci','warn','That carton is already on record at '+siteName(p.site)+' with status '+p.status+'.');
+    if(p.site!==ui.site)return say('ci','bad','That carton was scanned for '+siteName(p.site)+', not '+siteName(ui.site)+'. It came on the wrong delivery. Set it aside and call the pharmacy team.');
+    checkIn(p);say('ci','ok','Checked in '+ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+'. '+waiting(ui.site).length+' still waiting.')},
+  ciDemo(){const p=waiting(ui.site)[0];if(!p)return;checkIn(p);say('ci','ok','Checked in '+ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+'. '+waiting(ui.site).length+' still waiting.')},
+  ciAll(el){const pk=waiting(ui.site).filter(p=>p.man===el.dataset.id);pk.forEach(p=>{p.status='In stock';p.checked=now()});log('Manifest checked in without scanning',el.dataset.id+': '+pk.length+' packages at '+siteName(ui.site));say('ci','warn',pk.length+' packages checked in without scanning. The log shows they were not scanned.')},
+  cntScan(){const v=document.getElementById('cntScan').value,p=findByScan(v);if(!v.trim())return say('cnt','bad','Scan a package first.');
+    if(p&&p.status==='In stock'&&p.site===ui.countSite){ui.scanned[p.id]=1;say('cnt','ok','Counted '+ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+'.')}else{(ui.extra=ui.extra||[]).push(v);say('cnt','bad',p?'That package is on record at '+siteName(p.site)+' with status '+p.status+', not on this shelf. Listed as unexpected.':'That package is not on record. Listed as unexpected.')}},
+  cntDemo(){const e=inStock(ui.countSite);e.forEach((p,i)=>{if(i!==2)ui.scanned[p.id]=1});say('cnt','warn','Simulated a shelf scan with one package left unscanned, to show how a variance appears.')},
+  cntSave(){const e=inStock(ui.countSite),miss=e.filter(p=>!ui.scanned[p.id]).length,ex=(ui.extra||[]).length;S.counts.unshift({t:now(),site:ui.countSite,exp:e.length,sc:e.length-miss,miss,extra:ex});log('Count saved',siteName(ui.countSite)+': expected '+e.length+', missing '+miss+', unexpected '+ex);ui.scanned={};ui.extra=[];say('cnt',miss||ex?'warn':'ok','Count saved'+(miss||ex?'. Differences to follow up: '+(miss+ex)+'.':' with no differences.'))},
+  outSave(){const v=document.getElementById('outScan').value,pick=document.getElementById('outPick').value,p=v.trim()?findByScan(v):S.packages.find(x=>x.id===pick);
+    if(!p)return say('out','bad','Scan or pick a package first.');if(p.status==='Awaiting check in')return say('out','bad','That package has not been checked in at '+siteName(p.site)+' yet. Check it in first.');if(p.status!=='In stock')return say('out','bad','That package already has status '+p.status+'.');
+    if(p.site!==ui.site)return say('out','bad','That package is on record at '+siteName(p.site)+', not '+siteName(ui.site)+'. Change the working site or check the transfer.');
+    const what=document.getElementById('outWhat').value,gv=document.getElementById('outGiven').value,ws=document.getElementById('outWaste').value;
+    if(what==='Used'&&expState(p)==='bad')return say('out','bad','That package is expired and cannot be recorded as Used.');
+    p.status=what;p.out={t:now(),given:gv===''?null:+gv,waste:ws===''?null:+ws};log(what,ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+(gv!==''?', given '+gv+' mg':'')+(ws!==''?', wasted '+ws+' mg':''));say('out','ok','Recorded as '+what+'.')},
+  olAdd(){const d=document.getElementById('olDate').value,dose=+document.getElementById('olDose').value;if(!d||!(dose>0))return say('ol','bad','Enter the infusion date and the dose in mg.');
+    const [y,m,dd]=d.split('-').map(Number);const l={id:'L'+(S.seq++),site:document.getElementById('olSite').value,date:new Date(y,m-1,dd).getTime(),product:document.getElementById('olProd').value,dose,added:now()};S.lines.push(l);log('Dose added',l.product+' '+dose+' mg at '+siteName(l.site)+' on '+fmtD(l.date));say('ol',S.orderedAt?'warn':'ok',S.orderedAt?'Added after this week\'s order was placed. It is flagged as a late add.':'Dose added.')},
+  olDel(el){S.lines=S.lines.filter(l=>l.id!==el.dataset.id)},
+  olPlaced(){S.orderedAt=now();log('Order placed','Weekly order marked as placed');say('ol','ok','Order marked as placed. Any dose added after this is flagged as a late add.')},
+  rcGo(){ui.recallLot=document.getElementById('rcLot').value;const q=ui.recallLot.trim().toUpperCase();if(!q)return say('rc','bad','Type a lot number.');const n=S.packages.filter(p=>p.lot.toUpperCase().includes(q)).length;log('Recall search','Lot '+q+': '+n+' packages found');say('rc',n?'warn':'ok',n?n+' packages found for lot '+q+'.':'No packages for lot '+q+'. The negative result has been logged.')},
+  rcPull(){const q=ui.recallLot.trim().toUpperCase();let n=0;S.packages.forEach(p=>{if(p.lot.toUpperCase().includes(q)&&p.status==='In stock'){p.status='Recalled';p.out={t:now()};n++}});log('Recalled','Lot '+q+': '+n+' packages pulled');say('rc','ok',n+' packages marked as Recalled.')}
+};
+
+
+Object.assign(ACT,{
+  rcv(){const v=document.getElementById('rcvScan').value;if(!v.trim())return say('rcv','bad','Scan a carton first.');receive(v)},
+  rcvDemo(){receive(demoScan())},
+  pickDest(el){ui.dest=el.dataset.site},
+  pickSite(el){ui.site=el.dataset.site;document.getElementById('siteSel').value=ui.site},
+  togglePo(){ui.poOpen=!ui.poOpen},
+  poAdd(){const v=document.getElementById('poNew').value.trim();if(!v)return say('po','bad','Type the purchase order number first.');if(S.pos.some(o=>o.id===v))return say('po','warn','That purchase order is already in the list. Pick it from the list.');
+    S.pos.unshift({id:v,acct:curPo().acct,placed:now(),finished:null,shorts:[],lines:[]});S.cur=v;ui.last=null;log('Purchase order started',v+', with no order saved by clinic');say('po','ok','Now checking in purchase order '+v+'.')},
+  undo(){const p=S.packages.find(x=>x.id===ui.last);if(!p||p.checked||p.out)return say('rcv','bad','That scan can no longer be undone.');
+    S.packages=S.packages.filter(x=>x.id!==p.id);const m=S.manifests.find(x=>x.id===p.man);if(m)m.pk=m.pk.filter(id=>id!==p.id);ui.last=null;
+    log('Scan undone',ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+', was for '+siteName(p.site));say('rcv','warn','Scan removed: '+ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', serial '+p.serial+'. The log keeps a record that it was undone.')},
+  unitsSet(){const p=S.packages.find(x=>x.id===ui.last),el=document.getElementById('unitsIn');if(!p||!el)return;const U=ITEM[p.ndc].units,v=Math.round(+el.value);
+    if(!(v>=1&&v<=U))return say('rcv','bad','Enter a number from 1 to '+U+'.');p.units=v;log('Carton count set',ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', serial '+p.serial+': '+v+' of '+U+' inside');say('rcv',v<U?'warn':'ok',v<U?'Recorded as a partial carton, '+v+' of '+U+'.':'Recorded as a full carton.')},
+  closeCooler(){const m=S.manifests.find(x=>x.to===ui.dest&&!x.left);if(!m)return;ui.manifest=manText(m);location.hash='manifests';say('man','ok','Manifest '+m.id+' for '+siteName(m.to)+' is below. Choose how it is travelling and mark it as left when the cooler goes.')},
+  sumOpen(el){ui.sumOpen=ui.sumOpen===el.dataset.ndc?null:el.dataset.ndc},
+  shortSave(){const o=curPo(),site=document.getElementById('shSite').value,ndc=document.getElementById('shNdc').value,qty=Math.round(+document.getElementById('shQty').value),why=document.getElementById('shWhy').value;
+    if(!(qty>=1))return say('sum','bad','Enter how many cartons.');o.shorts.push({site,ndc,qty,why,t:now()});
+    log('Short or damaged line',qty+' x '+ITEM[ndc].product+' '+ITEM[ndc].pack+' for '+siteName(site)+' on order '+o.id+': '+why);say('sum','ok','Logged '+qty+' x '+ITEM[ndc].product+' '+ITEM[ndc].pack+' for '+siteName(site)+' as '+why.toLowerCase()+'.')},
+  shortAll(){const o=curPo(),g=poCells(o).filter(c=>c.gap);let n=0;g.forEach(c=>{o.shorts.push({site:c.site,ndc:c.ndc,qty:c.gap,why:'Short shipped',t:now()});n+=c.gap;log('Short or damaged line',c.gap+' x '+ITEM[c.ndc].product+' '+ITEM[c.ndc].pack+' for '+siteName(c.site)+' on order '+o.id+': Short shipped')});
+    say('sum','ok',n+' cartons logged as short shipped. You can now finish the check in.')},
+  shortDel(el){const o=curPo(),l=o.shorts[+el.dataset.i];if(!l)return;o.shorts.splice(+el.dataset.i,1);log('Short line removed',l.qty+' x '+ITEM[l.ndc].product+' for '+siteName(l.site)+' on order '+o.id)},
+  finish(){const o=curPo(),c=poCells(o),gap=c.reduce((a,x)=>a+x.gap,0);if(gap)return say('sum','bad',gap+' cartons are still not accounted for. Scan them or log them as short first.');
+    o.finished=now();const s=c.reduce((a,x)=>a+x.s,0),h=c.reduce((a,x)=>a+x.h,0),x=c.reduce((a,y)=>a+y.extra,0);
+    log('Check in finished','Order '+o.id+': '+s+' cartons scanned, '+h+' logged short or damaged, '+x+' not on the order');say('sum','ok','Check in finished for order '+o.id+'. '+s+' cartons scanned, '+h+' logged short or damaged.')},
+  olPlaced(){const rows=orderNeed().filter(r=>r.buy>0);if(!rows.length)return say('ol','warn','There is nothing to order, so no order was saved.');
+    const d=new Date(),base=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-CFRC';let id=base,k=2;while(S.pos.some(o=>o.id===id))id=base+'-'+(k++);
+    S.pos.unshift({id,acct:'CEN1',placed:now(),finished:null,shorts:[],lines:rows.map(r=>({site:r.site,ndc:r.ndc,qty:r.buy}))});S.orderedAt=now();const n=rows.reduce((a,r)=>a+r.buy,0);
+    log('Order placed','Order '+id+': '+n+' cartons saved by clinic');say('ol','ok','Order '+id+' saved with '+n+' cartons by clinic. When it arrives, pick it under Change order or account on the Check in screen. Any dose added after this is flagged as a late add.')}
+});
+
+// ---------- shell ----------
+const VIEWS=Object.keys(V);
+function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:'overview'}
+function render(){
+  const v=cur();document.querySelectorAll('#nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  document.getElementById('view').innerHTML=V[v]();
+  document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',log:'Log'})[v]+', Rx Meds Tracker test build';
+  const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
+  document.getElementById('resetBtn').textContent=ui.confirmReset?'Click again to reset':'Reset sample data';
+}
+document.getElementById('view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();if(location.hash===h)render()});
+document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd'}[e.target.id];if(a){e.preventDefault();ui.msg={};ACT[a]();save();render()}});
+document.getElementById('view').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
+  if(id==='fSite')ui.stockSite=v;else if(id==='fProd')ui.stockProd=v;else if(id==='fStat')ui.stockStatus=v;else if(id==='cntSite'){ui.countSite=v;ui.scanned={};ui.extra=[]}
+  else if(id==='poSel'){S.cur=v;ui.last=null;save()}else if(id==='poAcct'){curPo().acct=v;log('Purchasing account changed','Order '+curPo().id+' now on '+acctName(v))}else return;render()});
+document.getElementById('siteSel').innerHTML=SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+document.getElementById('siteSel').addEventListener('change',e=>{ui.site=e.target.value;render()});
+document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}ui.confirmReset=false;S=seed();ui.msg={};ui.manifest=null;ui.scanned={};ui.last=null;ui.sumOpen=null;save();render()});
+addEventListener('hashchange',()=>{const keep=ui.msg.man&&cur()==='manifests'?ui.msg:{};ui.msg=keep;render()});
+function start(d){S=(d&&d.S&&d.S.pos&&d.S)||load()||seed();if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
+try{window.claude?.hot?.snapshot(()=>({S,ui:{site:ui.site,dest:ui.dest,countSite:ui.countSite,stockSite:ui.stockSite,stockProd:ui.stockProd,stockStatus:ui.stockStatus}}))}catch(e){}
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+
+</script>
+</body>
+</html>
