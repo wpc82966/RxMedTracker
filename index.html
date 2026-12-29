@@ -119,7 +119,7 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v7</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v8</span></div>
   <nav id="nav" aria-label="Screens">
     <a href="#overview">Overview</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a>
     <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#log">Log</a>
@@ -177,6 +177,11 @@ const fmtDT=t=>{const d=new Date(t);return fmtD(t)+' '+String(d.getHours()).padS
 ITEMS.forEach(i=>{const m=/^(\d+) x /.exec(i.pack);i.units=m?+m[1]:1});
 const iname=n=>esc(ITEM[n].product)+' '+esc(ITEM[n].pack);
 const pname=p=>iname(p.ndc)+(isBB(p)?'':' '+typeChip(p))+(p.units&&p.units<ITEM[p.ndc].units?' <span class="chip warn">Partial, '+p.units+' of '+ITEM[p.ndc].units+'</span>':'');
+// Manufacturer, read from the labeler code (first five digits of the NDC). To be checked against the item master.
+const MFR={'00003':'Bristol Myers Squibb','00310':'AstraZeneca','49401':'GSK','57894':'Janssen','00078':'Novartis','55513':'Amgen','61314':'Sandoz','72606':'Celltrion','78206':'Organon','50474':'UCB','50242':'Genentech','65219':'Fresenius Kabi','00069':'Pfizer','63459':'Teva','00944':'Takeda','44206':'CSL Behring'};
+ITEMS.forEach(i=>{i.mfr=MFR[i.ndc.slice(0,5)]||'Not on file'});
+const recvD=p=>fmtDT(p.received);
+const chkD=p=>p.checked?fmtDT(p.checked):p.status==='Awaiting check in'?'<span class="chip warn">Not yet</span>':p.site==='OC'?fmtDT(p.received):'';
 const TYPES=['Buy and bill','White bag','Patient supplied','Manufacturer supplied','Sample'];
 const TYPENOTE={'Buy and bill':'Clinic stock, bought on the purchase order. Drug and administration are billable.','White bag':'Sent by a pharmacy for one patient. Not clinic stock. Administration only is billable.','Patient supplied':'Brought in by the patient. Not clinic stock. Administration only is billable.','Manufacturer supplied':'Free drug from a manufacturer program for one patient. Not clinic stock. Administration only is billable.','Sample':'Manufacturer sample. Not purchased. Administration only is billable.'};
 const TYPECLS={'White bag':'info','Patient supplied':'warn','Manufacturer supplied':'ok','Sample':''};
@@ -228,7 +233,7 @@ const mixText=m=>Object.keys(m.mix).sort((a,b)=>b-a).map(mg=>m.mix[mg]+' x '+(mg
 
 // ---------- state ----------
 let S, ui={site:'OC',dest:'WG',msg:{},countSite:'LM',scanned:{},manifest:null,stockSite:'',stockProd:'',stockStatus:'In stock',recallLot:'',stockType:'',stype:'Buy and bill',confirmReset:false,last:null,poOpen:false,sumOpen:null};
-const KEY='rxmt_test_v7';
+const KEY='rxmt_test_v8';
 function seed(){
   const t=now(), P=[], rnd=(()=>{let x=7;return()=>(x=(x*1103515245+12345)%2147483648)/2147483648})();
   let n=1000;
@@ -258,6 +263,7 @@ function seed(){
   add('57894035001','WG',3,'PGS2X01',330,'CEN1','Awaiting check in','M2015',CUR,r);add('00078116861','WG',1,'SCK991',41,'CEN1','Awaiting check in','M2015',CUR,r);
   add('00003218713','KS',4,'ABL4502',670,'CEN1','Awaiting check in','M2016',CUR,r);add('57894035001','KS',3,'PGS2X01',330,'CEN1','Awaiting check in','M2016',CUR,r);
   add('50242013601','KS',2,'B3190',420,'CEN1','Awaiting check in','M2016',CUR,r);add('00069080901','KS',3,'GX2301',500,'CEN1','Awaiting check in','M2016',CUR,r);
+  P.forEach(p=>{if(p.status==='In stock'&&p.site!=='OC')p.checked=p.received+26*3600e3});
   const mk=(id,to,opened,left,how)=>({id,to,opened,left,how,pk:P.filter(p=>p.man===id).map(p=>p.id)});
   const L=(site,ndc,qty)=>({site,ndc,qty});
   return {packages:P,cur:CUR,
@@ -343,7 +349,7 @@ V.receive=()=>{
    ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:${SITE[last.site].c}">${TICK}</div>
      <div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Carton ${pk.filter(p=>p.site===last.site).length} for ${siteName(last.site)}. ${last.site==='OC'?'On the Orange City shelf.':'Waiting for check in there.'}</div></div>
      ${canUndo?'<button data-act="undo">Undo</button>':''}</div>
-    <div class="facts"><div><span>NDC</span><b>${fmtNdc(last.ndc)}</b></div><div><span>Lot</span><b>${esc(last.lot)}</b></div><div><span>Expires</span><b>${fmtD(last.exp)}</b></div><div><span>Serial</span><b>${esc(last.serial)}</b></div><div><span>Stock type</span><b style="font-family:var(--sans)">${typeChip(last)}</b></div><div><span>Billing</span><b style="font-family:var(--sans)">${billText(last)}</b></div></div>
+    <div class="facts"><div><span>NDC</span><b>${fmtNdc(last.ndc)}</b></div><div><span>Lot</span><b>${esc(last.lot)}</b></div><div><span>Expires</span><b>${fmtD(last.exp)}</b></div><div><span>Serial</span><b>${esc(last.serial)}</b></div><div><span>Manufacturer</span><b style="font-family:var(--sans)">${esc(ITEM[last.ndc].mfr)}</b></div><div><span>Received at Orange City</span><b>${recvD(last)}</b></div><div><span>Purchase order</span><b>${esc(last.po)}</b></div><div><span>Stock type</span><b style="font-family:var(--sans)">${typeChip(last)}</b></div><div><span>Billing</span><b style="font-family:var(--sans)">${billText(last)}</b></div></div>
     ${ITEM[last.ndc].units>1?`<div class="units"><span>This carton holds ${ITEM[last.ndc].units}. Is it full?</span><label>Units inside <input id="unitsIn" type="number" min="1" max="${ITEM[last.ndc].units}" value="${last.units}"></label><button class="sm" data-act="unitsSet">Save count</button>${last.units<ITEM[last.ndc].units?'<span class="chip warn">Partial carton</span>':'<span class="chip ok">Full carton</span>'}</div>`:''}
     </div>`:`<div class="card"><h2>Nothing scanned in this session yet</h2><p class="note">Scan the square 2D code on each carton, one carton at a time. Case labels and tote labels are refused, because they do not carry the carton serial numbers. No scanner at hand? Use Simulate a scan.</p></div>`}
    <div class="btns"><a class="btn" href="#summary">Log a short or damaged line</a></div>
@@ -379,8 +385,8 @@ V.summary=()=>{
    <tr class="f"><th scope="row">Difference</th>${SITES.map(s=>{const g=siteTot(s.id,'gap'),x=siteTot(s.id,'extra');return `<td class="c">${g?`<span class="chip warn">${g} short</span>`:''}${x?` <span class="chip info">${x} extra</span>`:''}${!g&&!x?'0':''}</td>`}).join('')}<td class="c">${gap?`<span class="chip warn">${gap} short</span>`:''}${extra?` <span class="chip info">${extra} extra</span>`:''}${!gap&&!extra?'0':''}</td></tr>
    <tr><th scope="row" style="font-weight:700">Manifest</th>${SITES.map(s=>{const ms=[...new Set(pk.filter(p=>p.site===s.id&&p.man).map(p=>p.man))].map(id=>S.manifests.find(m=>m.id===id)).filter(Boolean);return `<td class="c" style="font-size:12px;font-weight:600;color:var(--ink2)">${s.hub?(siteTot(s.id,'s')?'Stays here':'None'):ms.map(m=>m.id+(m.left?' left':' open')).join(', ')||'None'}</td>`}).join('')}<td></td></tr>
   </tbody></table></div></div>
-  ${ui.sumOpen&&ITEM[ui.sumOpen]?`<div class="card"><h2>${iname(ui.sumOpen)}: every carton on this order</h2><div class="tw"><table><tr><th>Clinic</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Manifest</th><th>Status</th></tr>
-   ${pk.filter(p=>p.ndc===ui.sumOpen).sort((a,b)=>a.site.localeCompare(b.site)||a.lot.localeCompare(b.lot)).map(p=>`<tr><td>${siteChip(p.site)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td class="mono">${p.man||''}</td><td>${statChip(p.status)}</td></tr>`).join('')||'<tr><td colspan="7">None scanned yet.</td></tr>'}</table></div></div>`:''}
+  ${ui.sumOpen&&ITEM[ui.sumOpen]?`<div class="card"><h2>${iname(ui.sumOpen)}: every carton on this order</h2><div class="tw"><table><tr><th>Clinic</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Manifest</th><th>Status</th></tr>
+   ${pk.filter(p=>p.ndc===ui.sumOpen).sort((a,b)=>a.site.localeCompare(b.site)||a.lot.localeCompare(b.lot)).map(p=>`<tr><td>${siteChip(p.site)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${p.man||''}</td><td>${statChip(p.status)}</td></tr>`).join('')||'<tr><td colspan="9">None scanned yet.</td></tr>'}</table></div></div>`:''}
   <div class="head"><div class="grow note" style="margin:0">Yellow means fewer cartons were scanned than ordered. Scan them, or log them as short, before you finish. Blue means a carton was scanned that is not on the order. Click a product to see each lot and serial.</div>
    <div class="btns">${gap&&!o.finished?`<button data-act="shortAll">Log ${gap} as short</button>`:''}<button class="pri" data-act="finish" ${gap||o.finished||!pk.length?'disabled':''}>Finish check in</button></div></div>
   ${msg('sum')}
@@ -399,8 +405,8 @@ V.stock=()=>{
   <label>Product<select id="fProd"><option value="">All products</option>${PRODUCTS.map(p=>`<option ${ui.stockProd===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
   <label>Status<select id="fStat"><option value="">Any status</option>${['In stock','Awaiting check in',...OUTCOMES].map(s=>`<option ${ui.stockStatus===s?'selected':''}>${s}</option>`).join('')}</select></label>
   <label>Stock type<select id="fType"><option value="">Any type</option>${TYPES.map(t=>`<option ${ui.stockType===t?"selected":""}>${t}</option>`).join("")}</select></label><span class="chip">${list.length} packages</span></div>
-  <div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Site</th><th>Manifest</th><th>Stock type</th><th>Account</th><th>Status</th></tr>
-  ${list.slice(0,150).map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td class="mono">${p.man||''}</td><td>${typeChip(p)}</td><td>${esc(acctName(p.acct))}</td><td>${statChip(p.status)}</td></tr>`).join('')||'<tr><td colspan="10">No packages match.</td></tr>'}</table></div>${list.length>150?'<p class="note">Showing the first 150.</p>':''}</div>`};
+  <div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Clinic</th><th>Status</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Purchase order</th><th>Received from</th><th>Manifest</th><th>Stock type</th></tr>
+  ${list.slice(0,150).map(p=>`<tr><td>${pname(p)}</td><td>${esc(ITEM[p.ndc].mfr)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td><td class="mono">${p.man||''}</td><td>${typeChip(p)}</td></tr>`).join('')||'<tr><td colspan="14">No packages match.</td></tr>'}</table></div>${list.length>150?'<p class="note">Showing the first 150.</p>':''}</div>`};
 
 V.manifests=()=>`<div class="card"><h2>Manifests from Orange City</h2><p class="note">A manifest opens for a clinic with the first scan and fills as more cartons are scanned for that clinic. When the driver or the FedEx box leaves, mark it as left. The clinic then checks it in on the Clinic check in tab.</p>
   <div class="tw"><table><tr><th>Manifest</th><th>To</th><th>Opened</th><th class="n">Packages</th><th class="n">Checked in</th><th>Status</th><th>Left Orange City</th><th></th></tr>
@@ -419,7 +425,7 @@ V.checkin=()=>{
    <div class="scanrow"><input id="ciScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="ci">Check in</button><button data-act="ciDemo" ${q.length?'':'disabled'}>Simulate scanning the next carton</button></div></div>
   ${msg('ci')}
   ${mans.map(m=>{const pk=q.filter(p=>p.man===m.id);return `<div class="card"><h2>Manifest ${m.id}</h2><p class="note">${m.left?'Left Orange City '+fmtDT(m.left)+' by '+esc(m.how)+'.':'Still being loaded at Orange City. It has not left yet.'}</p>
-   <div class="tw"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Status</th></tr>${pk.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${statChip(p.status)}</td></tr>`).join('')}</table></div>
+   <div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Purchase order</th><th>Received at Orange City</th><th>Status</th></tr>${pk.map(p=>`<tr><td>${pname(p)}</td><td>${esc(ITEM[p.ndc].mfr)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td class="mono">${esc(p.po)}</td><td>${recvD(p)}</td><td>${statChip(p.status)}</td></tr>`).join('')}</table></div>
    <div class="row" style="margin-top:10px"><button data-act="ciAll" data-id="${m.id}">Check in all ${pk.length} without scanning</button></div></div>`}).join('')||'<div class="card"><h2>Queue is empty</h2><p class="note">Nothing is waiting for check in at '+siteName(site)+'.</p></div>'}`};
 
 V.count=()=>{
@@ -441,8 +447,8 @@ V.outcomes=()=>{
   <label>Outcome<select id="outWhat">${OUTCOMES.map(o=>`<option>${o}</option>`).join('')}</select></label>
   <label>Amount given, mg<input id="outGiven" type="number" min="0" style="width:120px"></label><label>Amount wasted, mg<input id="outWaste" type="number" min="0" style="width:120px"></label>
   <button class="pri" data-act="outSave">Record</button></div>${msg('out')}</div>
-  <div class="card"><h2>Recent outcomes</h2><div class="tw"><table><tr><th>When</th><th>Site</th><th>Product</th><th>NDC</th><th>Lot</th><th>Outcome</th><th>Stock type</th><th>Billing</th><th class="n">Given mg</th><th class="n">Wasted mg</th></tr>
-  ${S.packages.filter(p=>p.out).sort((a,b)=>b.out.t-a.out.t).slice(0,25).map(p=>`<tr><td>${fmtDT(p.out.t)}</td><td>${siteChip(p.site)}</td><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${statChip(p.status)}</td><td>${typeChip(p)}</td><td>${p.status==='Used'?billText(p):''}</td><td class="n">${p.out.given??''}</td><td class="n">${p.out.waste??''}</td></tr>`).join('')||'<tr><td colspan="10">No outcomes recorded yet.</td></tr>'}</table></div></div>`};
+  <div class="card"><h2>Recent outcomes</h2><div class="tw"><table><tr><th>When</th><th>Site</th><th>Product</th><th>NDC</th><th>Lot</th><th>Outcome</th><th>Stock type</th><th>Billing</th><th>Checked in at clinic</th><th>Purchase order</th><th class="n">Given mg</th><th class="n">Wasted mg</th></tr>
+  ${S.packages.filter(p=>p.out).sort((a,b)=>b.out.t-a.out.t).slice(0,25).map(p=>`<tr><td>${fmtDT(p.out.t)}</td><td>${siteChip(p.site)}</td><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${statChip(p.status)}</td><td>${typeChip(p)}</td><td>${p.status==='Used'?billText(p):''}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td class="n">${p.out.given??''}</td><td class="n">${p.out.waste??''}</td></tr>`).join('')||'<tr><td colspan="12">No outcomes recorded yet.</td></tr>'}</table></div></div>`};
 
 V.order=()=>{
   const lines=S.lines.slice().sort((a,b)=>a.date-b.date), need={};
@@ -462,9 +468,9 @@ V.recall=()=>{
   const q=(ui.recallLot||'').trim().toUpperCase(), hit=q?S.packages.filter(p=>p.lot.toUpperCase().includes(q)):[];
   return `<div class="card"><h2>Recall search by lot</h2><p class="note">Type a lot number to see every package of that lot, where it is now and what happened to it. A search with no result is logged, so there is a record of the negative check.</p>
   <div class="row"><label>Lot number<input id="rcLot" value="${esc(ui.recallLot||'')}" placeholder="Try 334817"></label><button class="pri" data-act="rcGo">Search</button>${hit.some(p=>p.status==='In stock')?`<button data-act="rcPull">Mark the in stock packages as Recalled</button>`:''}</div>${msg('rc')}
-  ${q?`<div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Site</th><th>Status</th><th>Received</th></tr>${hit.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${fmtD(p.received)}</td></tr>`).join('')||'<tr><td colspan="7">No package with that lot has ever been received.</td></tr>'}</table></div>`:''}</div>`};
+  ${q?`<div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Clinic</th><th>Status</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Purchase order</th><th>Received from</th><th>Manufacturer</th></tr>${hit.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td><td>${esc(ITEM[p.ndc].mfr)}</td></tr>`).join('')||'<tr><td colspan="11">No package with that lot has ever been received.</td></tr>'}</table></div>`:''}</div>`};
 
-V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Built from the buy and bill lines on the Distributor Master for the last twelve months. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Package</th><th>NDC</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
+V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Built from the buy and bill lines on the Distributor Master for the last twelve months. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>Package</th><th>NDC</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}</td><td>${esc(i.mfr)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
  <div class="card"><h2>Purchasing accounts</h2><p class="note">Every package carries the account it was bought on, so stock bought on different accounts stays apart and a change of account shows up package by package.</p><div class="tw"><table><tr><th>Account</th><th>Set up</th></tr>${ACCTS.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.b340==='Yes'?'<span class="chip ok">Yes</span>':'<span class="chip warn">'+a.b340+'</span>'}</td></tr>`).join('')}</table></div></div>`;
 
 V.log=()=>`<div class="card"><h2>Activity log</h2><p class="note">Every action is recorded with the time and the site it was done from. The working app will record the signed in user.</p><div class="tw"><table><tr><th>When</th><th>From</th><th>Action</th><th>Detail</th></tr>${S.log.slice(0,200).map(l=>`<tr><td>${fmtDT(l.t)}</td><td>${esc(l.who)}</td><td>${esc(l.act)}</td><td class="w">${esc(l.det)}</td></tr>`).join('')}</table></div></div>`;
