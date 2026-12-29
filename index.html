@@ -104,6 +104,15 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 .lot .dt{font-size:13px;color:var(--muted)}
 .cooler .foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--d);font-weight:600}
 .cooler .foot button{min-height:50px;border-radius:10px;border:0;background:var(--d);color:#fff;font-size:15px;font-weight:700;justify-content:center}
+.cols{font-size:14px}
+.cols summary{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-weight:600;cursor:pointer;list-style:none}
+.cols summary::-webkit-details-marker{display:none}
+.cols summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(45deg);margin:-4px 0 0 10px}
+.cols[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.colbox{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:10px 0 4px;padding:12px 14px;background:var(--bg);border-radius:8px}
+.colbox label{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--ink);font-weight:500;min-height:32px}
+.colbox input{min-height:0;width:18px;height:18px;padding:0}
+.card>.cols{margin:10px 0}
 .sum th.c,.sum td.c{padding:9px 6px}
 .sum tbody th{font-weight:400;white-space:normal;padding:9px 14px}
 .sum tbody th button{all:unset;cursor:pointer;display:block}
@@ -119,7 +128,7 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v8</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v9</span></div>
   <nav id="nav" aria-label="Screens">
     <a href="#overview">Overview</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a>
     <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#log">Log</a>
@@ -573,6 +582,21 @@ Object.assign(ACT,{
     log('Order placed','Order '+id+': '+n+' cartons saved by clinic');say('ol','ok','Order '+id+' saved with '+n+' cartons by clinic. When it arrives, pick it under Change order or account on the Check in screen. Any dose added after this is flagged as a late add.')}
 });
 
+// ---------- columns a person can hide on the wide tables ----------
+let PREF={};try{PREF=JSON.parse(localStorage.getItem('rxmt_cols'))||{}}catch(e){}
+const savePref=()=>{try{localStorage.setItem('rxmt_cols',JSON.stringify(PREF))}catch(e){}};
+const DEFHIDE=['Manufacturer','Purchase order','Received from','Manifest'];
+function colTools(v){
+  const wide=[...document.querySelectorAll('#view table')].filter(t=>!t.classList.contains('sum')&&t.rows.length&&t.rows[0].cells.length>=8&&[...t.rows[0].cells].every(c=>c.tagName==='TH'&&c.textContent.trim()&&!c.querySelector('.sc')));
+  if(!wide.length)return;
+  const labels=[...wide[0].rows[0].cells].map(c=>c.textContent.trim()), tabs=wide.filter(t=>[...t.rows[0].cells].map(c=>c.textContent.trim()).join('|')===labels.join('|'));
+  const hid=(PREF[v]||DEFHIDE).filter(l=>labels.indexOf(l)>0);
+  tabs.forEach(t=>{const n=labels.length;[...t.rows].forEach(r=>{if(r.cells.length===n)[...r.cells].forEach((c,i)=>{c.hidden=hid.includes(labels[i])})})});
+  const d=document.createElement('details');d.className='cols';d.open=ui.colsOpen===v;
+  d.innerHTML=`<summary>Columns${hid.length?', '+hid.length+' hidden':''}</summary><div class="colbox" role="group" aria-label="Columns to show">${labels.slice(1).map(l=>`<label><input type="checkbox" data-col="${esc(l)}" ${hid.includes(l)?'':'checked'}> ${esc(l)}</label>`).join('')}<button class="sm" data-colset="all">Show all</button><button class="sm" data-colset="usual">Usual set</button></div>`;
+  d.addEventListener('toggle',()=>{ui.colsOpen=d.open?v:null});
+  (tabs[0].closest('.tw')||tabs[0]).before(d);
+}
 // ---------- shell ----------
 const VIEWS=Object.keys(V);
 function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:'overview'}
@@ -580,12 +604,15 @@ function render(){
   const v=cur();document.querySelectorAll('#nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
   document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',log:'Log'})[v]+', Rx Meds Tracker test build';
+  colTools(v);
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
   document.getElementById('resetBtn').textContent=ui.confirmReset?'Click again to reset':'Reset sample data';
 }
-document.getElementById('view').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();if(location.hash===h)render()});
+document.getElementById('view').addEventListener('click',e=>{const cs=e.target.closest('[data-colset]');if(cs){const v=cur();if(cs.dataset.colset==='all')PREF[v]=[];else delete PREF[v];savePref();render();return}
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();if(location.hash===h)render()});
 document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd'}[e.target.id];if(a){e.preventDefault();ui.msg={};ACT[a]();save();render()}});
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
+  if(e.target.dataset.col!==undefined){const w=cur(),box=e.target.closest('.colbox');PREF[w]=[...box.querySelectorAll('input[data-col]')].filter(x=>!x.checked).map(x=>x.dataset.col);savePref();render();return}
   if(id==='fSite')ui.stockSite=v;else if(id==='fType')ui.stockType=v;else if(id==='fProd')ui.stockProd=v;else if(id==='fStat')ui.stockStatus=v;else if(id==='cntSite'){ui.countSite=v;ui.scanned={};ui.extra=[]}
   else if(id==='poSel'){S.cur=v;ui.last=null;save()}else if(id==='poAcct'){curPo().acct=v;log('Purchasing account changed','Order '+curPo().id+' now on '+acctName(v))}else return;render()});
 document.getElementById('siteSel').innerHTML=SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
