@@ -132,7 +132,7 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v11</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v12</span></div>
   <nav id="nav" aria-label="Screens">
     <a href="#overview">Overview</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a>
     <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#log">Log</a>
@@ -191,8 +191,19 @@ ITEMS.forEach(i=>{const m=/^(\d+) x /.exec(i.pack);i.units=m?+m[1]:1});
 const iname=n=>esc(ITEM[n].product)+' '+esc(ITEM[n].pack);
 const pname=p=>iname(p.ndc)+(isBB(p)?'':' '+typeChip(p))+(p.units&&p.units<ITEM[p.ndc].units?' <span class="chip warn">Partial, '+p.units+' of '+ITEM[p.ndc].units+'</span>':'');
 // Manufacturer, read from the labeler code (first five digits of the NDC). To be checked against the item master.
-const MFR={'00003':'Bristol Myers Squibb','00310':'AstraZeneca','49401':'GSK','57894':'Janssen','00078':'Novartis','55513':'Amgen','61314':'Sandoz','72606':'Celltrion','78206':'Organon','50474':'UCB','50242':'Genentech','65219':'Fresenius Kabi','00069':'Pfizer','63459':'Teva','00944':'Takeda','44206':'CSL Behring'};
+const MFR={'00003':'Bristol Myers Squibb','00310':'AstraZeneca','49401':'GSK','57894':'Janssen','00078':'Novartis','55513':'Amgen','61314':'Sandoz','72606':'Celltrion','78206':'Organon','50474':'UCB','50242':'Genentech','65219':'Fresenius Kabi','00069':'Pfizer','63459':'Teva','00944':'Takeda','44206':'CSL Behring','00074':'AbbVie'};
 ITEMS.forEach(i=>{i.mfr=MFR[i.ndc.slice(0,5)]||'Not on file'});
+// A product added during testing, from a scan the item list did not know.
+function addItem(i){if(ITEM[i.ndc])return;i.custom=true;i.mfr=MFR[i.ndc.slice(0,5)]||'Not on file';i.units=i.units||1;ITEMS.push(i);ITEM[i.ndc]=i;
+  const n=i.ndc;if(n[0]==='0')NDC10[n.slice(1)]=n;if(n[5]==='0')NDC10[n.slice(0,5)+n.slice(6)]=n;if(n[9]==='0')NDC10[n.slice(0,9)+n.slice(10)]=n}
+function dropCustom(){for(let k=ITEMS.length-1;k>=0;k--)if(ITEMS[k].custom){const n=ITEMS[k].ndc;delete ITEM[n];Object.keys(NDC10).forEach(x=>{if(NDC10[x]===n)delete NDC10[x]});ITEMS.splice(k,1)}}
+// The NDC as printed on the box (4-4-2, 5-3-2 or 5-4-1, or all 11 digits) turned into the 11 digit form. Must match the 10 digits in the scan.
+function ndc11From(text,ndc10){const t=String(text||'').trim(),seg=t.split(/[-\s]+/).filter(Boolean);let c=[];
+  if(seg.length===3&&seg.every(x=>/^\d+$/.test(x))&&seg[0].length<=5&&seg[1].length<=4&&seg[2].length<=2)c=[seg[0].padStart(5,'0')+seg[1].padStart(4,'0')+seg[2].padStart(2,'0')];
+  else if(/^\d{11}$/.test(t))c=[t];
+  else if(/^\d{10}$/.test(t))c=['0'+t,t.slice(0,5)+'0'+t.slice(5),t.slice(0,9)+'0'+t.slice(9)];
+  const ok=c.filter(n=>[n[0]==='0'&&n.slice(1),n[5]==='0'&&n.slice(0,5)+n.slice(6),n[9]==='0'&&n.slice(0,9)+n.slice(10)].includes(ndc10));
+  return ok.length===1?ok[0]:null}
 const recvD=p=>fmtDT(p.received);
 const chkD=p=>p.checked?fmtDT(p.checked):p.status==='Awaiting check in'?'<span class="chip warn">Not yet</span>':p.site==='OC'?fmtDT(p.received):'';
 const TYPES=['Buy and bill','White bag','Patient supplied','Manufacturer supplied','Sample'];
@@ -366,6 +377,10 @@ V.receive=()=>{
    <div class="scanbox" style="${sv(d)}"><div class="bar"><div class="grow">3. Scanning ${ui.stype==='Buy and bill'?'':ui.stype.toLowerCase()+' '}for ${s.name}</div><div class="small">${d==='OC'?'Stays on the Orange City shelf':m?'Manifest '+m.id:'A manifest opens with the first scan'}</div></div>
     <div class="scanrow"><input id="rcvScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="rcv">Add</button><button data-act="rcvDemo">Simulate a scan</button></div></div>
    ${msg('rcv')}
+   ${ui.newItem?`<div class="card"><h2>Add this product to the item list</h2><p class="note">The scan gave NDC digits <span class="mono">${esc(ui.newItem.ndc10)}</span>, lot <span class="mono">${esc(ui.newItem.lot)}</span>, serial <span class="mono">${esc(ui.newItem.serial)}</span>. Type the NDC exactly as printed on the box, with the dashes, so the app knows how to write it in full.</p>
+    <div class="row"><label>NDC as printed on the box<input id="niNdc" placeholder="0000-0000-00" style="width:170px" class="mono"></label><label>Product name and strength<input id="niName" placeholder="Name and strength" style="width:260px"></label>
+    <label>What one carton holds<input id="niPack" placeholder="vial, 2 pens, kit" style="width:170px"></label><label>Units in a carton<input id="niUnits" type="number" min="1" value="1" style="width:110px"></label>
+    <button class="pri" data-act="itemAdd">Add product and check in this carton</button><button data-act="itemCancel">Cancel</button></div></div>`:''}
    ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:${SITE[last.site].c}">${TICK}</div>
      <div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Carton ${pk.filter(p=>p.site===last.site).length} for ${siteName(last.site)}. ${last.site==='OC'?'On the Orange City shelf.':'Waiting for check in there.'}</div></div>
      ${canUndo?'<button data-act="undo">Undo</button>':''}</div>
@@ -512,7 +527,7 @@ V.recall=()=>{
   <div class="row"><label>Lot number<input id="rcLot" value="${esc(ui.recallLot||'')}" placeholder="Try 334817"></label><button class="pri" data-act="rcGo">Search</button>${hit.some(p=>p.status==='In stock')?`<button data-act="rcPull">Mark the in stock packages as Recalled</button>`:''}</div>${msg('rc')}
   ${q?`<div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Clinic</th><th>Status</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Purchase order</th><th>Received from</th><th>Manufacturer</th></tr>${hit.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td><td>${esc(ITEM[p.ndc].mfr)}</td></tr>`).join('')||'<tr><td colspan="11">No package with that lot has ever been received.</td></tr>'}</table></div>`:''}</div>`};
 
-V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Built from the buy and bill lines on the Distributor Master for the last twelve months. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>Package</th><th>NDC</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}</td><td>${esc(i.mfr)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
+V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Built from the buy and bill lines on the Distributor Master for the last twelve months. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>Package</th><th>NDC</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}${i.custom?" <span class=\"chip info\">Added in testing</span>":""}</td><td>${esc(i.mfr)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
  <div class="card"><h2>Purchasing accounts</h2><p class="note">Every package carries the account it was bought on, so stock bought on different accounts stays apart and a change of account shows up package by package.</p><div class="tw"><table><tr><th>Account</th><th>Set up</th></tr>${ACCTS.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.b340==='Yes'?'<span class="chip ok">Yes</span>':'<span class="chip warn">'+a.b340+'</span>'}</td></tr>`).join('')}</table></div></div>`;
 
 V.log=()=>`<div class="card"><h2>Activity log</h2><p class="note">Every action is recorded with the time and the site it was done from. The working app will record the signed in user.</p><div class="tw"><table><tr><th>When</th><th>From</th><th>Action</th><th>Detail</th></tr>${S.log.slice(0,200).map(l=>`<tr><td>${fmtDT(l.t)}</td><td>${esc(l.who)}</td><td>${esc(l.act)}</td><td class="w">${esc(l.det)}</td></tr>`).join('')}</table></div></div>`;
@@ -524,7 +539,8 @@ function say(k,kind,text){ui.msg={[k]:[kind,text]}}
 // ---------- actions ----------
 function receive(raw){
   const r=parseScan(raw); if(r.error)return say('rcv','bad',r.error);
-  if(r.unknown)return say('rcv','bad','This product is not on the item list yet (product code '+r.gtin+', NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. It needs adding under Items and accounts first.');
+  ui.newItem=null;
+  if(r.unknown){ui.newItem={raw:String(raw),gtin:r.gtin,ndc10:r.gtin.slice(3,13),lot:r.lot,serial:r.serial};return say('rcv','warn','The scan read correctly, but this product is not on the item list yet (NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. Fill in the product below to add it and check this carton in.')}
   if(!r.serial||!r.lot)return say('rcv','bad','That scan has no '+(!r.serial?'serial number':'lot number')+'. Scan the square 2D code on the carton, not the straight line barcode. Nothing was added. If this happens on every carton, run the test on the Scanner setup screen.');
   if(S.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rcv','warn','That carton was already scanned (same serial number). Nothing was added.');
   const o=curPo(),dest=ui.dest,it=ITEM[r.ndc],man=dest==='OC'?null:openManifest(dest);
@@ -591,6 +607,12 @@ Object.assign(ACT,{
   pickDest(el){ui.dest=el.dataset.site},
   pickType(el){ui.stype=el.dataset.type},
   scClear(){ui.sc=null},
+  itemCancel(){ui.newItem=null},
+  itemAdd(){const x=ui.newItem;if(!x)return;const g=id=>document.getElementById(id).value.trim(),ndc=ndc11From(g('niNdc'),x.ndc10),name=g('niName'),pack=g('niPack'),units=Math.round(+g('niUnits'))||1;
+    if(!ndc)return say('rcv','bad','That NDC does not match the digits in the scan ('+x.ndc10+'). Type it exactly as printed on the box, with the dashes.');
+    if(!name||!pack)return say('rcv','bad','Enter the product name and what one carton holds.');
+    const it={ndc,product:name,pack,mg:0,hcpcs:'',bu:'',units};addItem(it);S.custom=(S.custom||[]).concat([{ndc,product:name,pack,mg:0,hcpcs:'',bu:'',units}]);
+    log('Product added to item list',name+' '+pack+', NDC '+fmtNdc(ndc)+', '+units+' in a carton');ui.newItem=null;ui.msg={};receive(x.raw)},
   pickSite(el){ui.site=el.dataset.site;document.getElementById('siteSel').value=ui.site},
   togglePo(){ui.poOpen=!ui.poOpen},
   poAdd(){const v=document.getElementById('poNew').value.trim();if(!v)return say('po','bad','Type the purchase order number first.');if(S.pos.some(o=>o.id===v))return say('po','warn','That purchase order is already in the list. Pick it from the list.');
@@ -670,9 +692,9 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();render()}},180)});
 document.getElementById('siteSel').innerHTML=SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
 document.getElementById('siteSel').addEventListener('change',e=>{ui.site=e.target.value;render()});
-document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}ui.confirmReset=false;S=seed();ui.msg={};ui.manifest=null;ui.scanned={};ui.last=null;ui.sumOpen=null;ui.stype='Buy and bill';save();render()});
+document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}ui.confirmReset=false;S=seed();ui.msg={};ui.manifest=null;ui.scanned={};ui.last=null;ui.sumOpen=null;ui.stype='Buy and bill';ui.newItem=null;dropCustom();save();render()});
 addEventListener('hashchange',()=>{const keep=ui.msg.man&&cur()==='manifests'?ui.msg:{};ui.msg=keep;render()});
-function start(d){S=(d&&d.S&&d.S.pos&&d.S)||load()||seed();if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
+function start(d){S=(d&&d.S&&d.S.pos&&d.S)||load()||seed();(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
 try{window.claude?.hot?.snapshot(()=>({S,ui:{site:ui.site,dest:ui.dest,countSite:ui.countSite,stockSite:ui.stockSite,stockProd:ui.stockProd,stockStatus:ui.stockStatus}}))}catch(e){}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
 
