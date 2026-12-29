@@ -132,7 +132,7 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v10</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v11</span></div>
   <nav id="nav" aria-label="Screens">
     <a href="#overview">Overview</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a>
     <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#log">Log</a>
@@ -223,12 +223,19 @@ function parseScan(raw){
       else break;
     }
   }
+  // No separator arrived (some scanners do not send it). Work out the fields only when there is exactly one way to read them.
+  if(!/\(\d{2}\)/.test(s)&&!s.includes('\x1d')){
+    if(out['21']&&!out['10']){const v=out['21'],c=[];for(let k=1;k<v.length-10;k++){if(v.substr(k,2)==='17'){const d=v.substr(k+2,6),mm=+d.slice(2,4),dd=+d.slice(4,6);if(/^\d{6}$/.test(d)&&mm>=1&&mm<=12&&dd<=31&&v.substr(k+8,2)==='10')c.push(k)}}
+      if(c.length===1){const k=c[0];out['17']=v.substr(k+2,6);out['10']=v.slice(k+10);out['21']=v.slice(0,k);out.guess=1}}
+    else if(out['10']&&!out['21']){const v=out['10'],c=[];for(let k=1;k<v.length-2;k++)if(v.substr(k,2)==='21')c.push(k);
+      if(c.length===1){out['21']=v.slice(c[0]+2);out['10']=v.slice(0,c[0]);out.guess=1}}
+  }
   if(out['00']&&!out['01'])return {error:'That is a shipping label for a tote or pallet, not a drug carton. Open it and scan the square 2D code on each carton inside.'};
   if(!out['01']||!/^\d{14}$/.test(out['01']))return {error:'No 14 digit product code found in the scan. Scan the square 2D barcode on the carton.'};
   if(out['01'][0]!=='0')return {error:'That is a case label. A case has its own serial number and does not list the cartons inside. Open the case and scan each carton, so every carton serial is on record.'};
   const ndc=NDC10[out['01'].slice(3,13)];
   let exp=null;if(out['17']&&/^\d{6}$/.test(out['17'])){const y=2000+ +out['17'].slice(0,2),m=+out['17'].slice(2,4),d=+out['17'].slice(4,6)||new Date(y,m,0).getDate();exp=new Date(y,m-1,d).getTime()}
-  return {gtin:out['01'],ndc,exp,lot:out['10']||'',serial:out['21']||'',unknown:!ndc};
+  return {gtin:out['01'],ndc,exp,lot:out['10']||'',serial:out['21']||'',unknown:!ndc,guessed:!!out.guess};
 }
 
 // ---------- least waste vial mix ----------
@@ -416,9 +423,9 @@ V.scanner=()=>{
     <div class="keys">${r.keys.map(k=>k.gs?'<mark>separator</mark>':k.enter?'<mark>Enter</mark>':k.other?'<mark>'+esc(k.other)+'</mark>':esc(k.ch)).join('')||'Nothing received.'}</div>
     <ul class="check" style="margin-top:14px">
      <li>${r.n>=16?'<span class="chip ok">Good</span>':'<span class="chip bad">Problem</span>'}<span>${r.n} characters in ${r.ms} ms${r.n>=16?'.':'. That is too short for the square 2D code on a carton. The straight line barcode does not carry lot or serial.'}</span></li>
-     <li>${r.gs?'<span class="chip ok">Good</span>':'<span class="chip warn">Check</span>'}<span>${r.gs?'Separator received ('+esc(r.gsHow)+'). Lot and serial will not run together.':'No separator was received. If the code holds the lot or the serial in the middle, the app cannot tell where one ends and the next begins. See step 2 below.'}</span></li>
+     <li>${r.gs?'<span class="chip ok">Good</span>':'<span class="chip warn">Check</span>'}<span>${r.gs?'Separator received ('+esc(r.gsHow)+'). Lot and serial will not run together.':'No separator was received. The app works the fields out by itself when there is only one way to read them, and warns you each time. Turning the separator on is more reliable. See step 2 below.'}</span></li>
      <li>${r.enter?'<span class="chip ok">Good</span>':'<span class="chip">Fine</span>'}<span>${r.enter?'The scanner sends Enter after each scan.':'The scanner does not send Enter. The app adds the carton by itself when a scan stops arriving, so nothing needs changing.'}</span></li>
-     <li>${ok?'<span class="chip ok">Good</span>':'<span class="chip bad">Problem</span>'}<span>${p.error?esc(p.error):p.unknown?'The code read correctly, but this product is not on the item list (product code '+esc(p.gtin)+').':!p.serial||!p.lot?'The code read, but the '+(!p.serial?'serial':'lot')+' is missing. This is what a missing separator looks like.':'The app read every field it needs.'}</span></li></ul>
+     <li>${ok?'<span class="chip ok">Good</span>':'<span class="chip bad">Problem</span>'}<span>${p.error?esc(p.error):p.unknown?'The code read correctly, but this product is not on the item list (product code '+esc(p.gtin)+').':!p.serial||!p.lot?'The code read, but the '+(!p.serial?'serial':'lot')+' is missing. This is what a missing separator looks like.':(p.guessed?'The app worked out every field without the separator. Check them against the text printed on the box.':'The app read every field it needs.')}</span></li></ul>
     ${!p.error?`<div class="facts"><div><span>Product</span><b style="font-family:var(--sans)">${p.ndc?iname(p.ndc):'Not on the item list'}</b></div><div><span>NDC</span><b>${p.ndc?fmtNdc(p.ndc):''}</b></div><div><span>Lot</span><b>${esc(p.lot)}</b></div><div><span>Expires</span><b>${p.exp?fmtD(p.exp):''}</b></div><div><span>Serial</span><b>${esc(p.serial)}</b></div></div>`:''}
     <p class="note" style="margin-top:12px">Nothing on this screen is added to stock.</p></div>`}
   return `<div class="head"><div class="grow"><h1>Scanner setup</h1><p class="sub">Plug the scanner into a USB port, then test it here before checking in real stock.</p></div></div>
@@ -526,6 +533,7 @@ function receive(raw){
   S.packages.push(p); if(man)man.pk.push(p.id); ui.last=p.id;
   log('Scanned at Orange City',it.product+' '+it.pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+', '+p.source+(bb?', order '+o.id+', on '+acctName(o.acct):', administration only')+(man?', for '+siteName(dest)+' on manifest '+man.id:', onto the Orange City shelf'));
   const w=[];
+  if(r.guessed)w.push('The scanner did not send the separator between fields, so the app worked out where the serial and lot begin. Check the lot and serial below against the box.');
   if(!r.exp)w.push('No expiration date was in the scan, so one year from today was filled in. Check the carton.');
   if(p.exp<now())w.push('This carton is already expired.');else if(p.exp<now()+60*day)w.push('Short dated: expires '+fmtD(p.exp)+'. Check before sending.');
   if(dest==='TA'&&TADC_NO.includes(it.product))w.push(it.product+' is on the list of products not supplied to TADC.');
