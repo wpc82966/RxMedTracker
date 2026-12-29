@@ -20,13 +20,17 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
 aside{flex:1 1 230px;max-width:100%;background:var(--panel);border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:20px}
 .brand b{display:block;font-size:20px;font-weight:800}
 .brand span{font-size:13px;color:var(--muted)}
-#nav{display:flex;flex-direction:column;gap:2px}
-#nav a{display:block;padding:10px 12px;border-radius:8px;color:var(--ink2);font-weight:500;font-size:15px;text-decoration:none}
-#nav a:hover{background:#eef1f6}
-#nav a.on{background:var(--nav);color:#fff;font-weight:600}
+#nav,#navRx{display:flex;flex-direction:column;gap:2px}
+#nav[hidden],#navRx[hidden]{display:none}
+.mode{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px}
+.mode button{flex:1;min-height:38px;padding:0 6px;border:0;background:transparent;font-size:13px;font-weight:600;justify-content:center;border-radius:7px;color:var(--ink2)}
+.mode button.on{background:var(--nav);color:#fff}
+aside nav a{display:block;padding:10px 12px;border-radius:8px;color:var(--ink2);font-weight:500;font-size:15px;text-decoration:none}
+aside nav a:hover{background:#eef1f6}
+aside nav a.on{background:var(--nav);color:#fff;font-weight:600}
 .sidefoot{margin-top:auto;display:grid;gap:10px;font-size:12px;color:var(--muted);line-height:1.5}
 main{flex:999 1 700px;min-width:0;padding:26px 30px 40px;display:flex;flex-direction:column;gap:18px}
-@media (max-width:980px){aside{border-right:0;border-bottom:1px solid var(--line);padding:14px 16px;gap:12px}#nav{flex-direction:row;overflow-x:auto}#nav a{white-space:nowrap}.sidefoot{margin-top:0;grid-auto-flow:column;align-items:end;justify-content:start}main{padding:18px 16px 32px}}
+@media (max-width:980px){aside{border-right:0;border-bottom:1px solid var(--line);padding:14px 16px;gap:12px}#nav{flex-direction:row;overflow-x:auto}aside nav a{white-space:nowrap}.sidefoot{margin-top:0;grid-auto-flow:column;align-items:end;justify-content:start}main{padding:18px 16px 32px}}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7aa2f7;outline-offset:2px}
 h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
 .sub{font-size:15px;color:var(--muted);margin:4px 0 0}
@@ -132,13 +136,17 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v12</span></div>
-  <nav id="nav" aria-label="Screens">
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v13</span></div>
+  <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
+  <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a>
     <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#log">Log</a>
   </nav>
+  <nav id="navRx" aria-label="Pharmacy screens" hidden>
+    <a href="#rxin">Pharmacy check in</a><a href="#rxstock">Pharmacy stock</a><a href="#rxrecall">Recall search</a><a href="#rxlog">Pharmacy log</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a>
+  </nav>
   <div class="sidefoot">
-    <label>Working at <select id="siteSel"></select></label>
+    <label id="siteLab">Working at <select id="siteSel"></select></label>
     <button id="resetBtn" class="sm">Reset sample data</button>
     <div>Sample data. No patient data, no prices. Lots, serials and counts are made up. What you enter stays in this browser.<br>CFHCS Finance, 12/29/26. Internal use only.</div>
   </div>
@@ -193,8 +201,15 @@ const pname=p=>iname(p.ndc)+(isBB(p)?'':' '+typeChip(p))+(p.units&&p.units<ITEM[
 // Manufacturer, read from the labeler code (first five digits of the NDC). To be checked against the item master.
 const MFR={'00003':'Bristol Myers Squibb','00310':'AstraZeneca','49401':'GSK','57894':'Janssen','00078':'Novartis','55513':'Amgen','61314':'Sandoz','72606':'Celltrion','78206':'Organon','50474':'UCB','50242':'Genentech','65219':'Fresenius Kabi','00069':'Pfizer','63459':'Teva','00944':'Takeda','44206':'CSL Behring','00074':'AbbVie'};
 ITEMS.forEach(i=>{i.mfr=MFR[i.ndc.slice(0,5)]||'Not on file'});
+// Where each product usually lives. Read from the Form column of the Drug Procurement Matrix.
+const HOME_EITHER=["50474071079"];
+ITEMS.forEach(i=>{i.home=HOME_EITHER.includes(i.ndc)?'either':'clinic'});
+// Pharmacy products: every NDC with five or more pharmacy fills in the twelve months, as filed on the claims. Package text is as filed.
+const RXITEMS=[["00074230630","Rinvoq","15MG TB24",1,"pharmacy","AbbVie"],["00074055402","Humira","(2 PEN) 40MG/0.4ML AJKT",2,"pharmacy","AbbVie"],["00003218851","Orencia SC (ClickJect, syringe)","125MG/ML SOAJ",1,"pharmacy","Bristol Myers Squibb"],["00074433902","Humira","PEN INJ 40MG/0.8",1,"pharmacy","AbbVie"],["00597057550","adalimumab-adbm (unbranded Cyltezo)","(2 PEN) 40 AJKT",2,"pharmacy","Boehringer Ingelheim"],["61314032720","adalimumab-adaz (unbranded Hyrimoz)","40MG/0.4ML SOAJ",1,"pharmacy","Sandoz"],["00069050130","Xeljanz, Xeljanz XR","11MG TB24",1,"pharmacy","Pfizer"],["57894064006","Tremfya","PEN 100MG/ML SOAJ",1,"pharmacy","Janssen (J and J)"],["00074210001","Skyrizi","PEN 150MG/ML SOAJ",1,"pharmacy","AbbVie"],["00002967801","Forteo","560MCG/2.24ML SOPN",1,"pharmacy","Eli Lilly"],["50242014301","Actemra SC (ACTPen, syringe)","162MG/0.9ML SOAJ",1,"pharmacy","Genentech"],["70539000102","Tymlos","3120MCG/1.56ML SOPN",1,"pharmacy","Radius"],["00024592201","Kevzara","INJ 200/1.14",1,"pharmacy","Sanofi"],["00597049550","Cyltezo","(2 PEN) 40MG/0.4ML AJKT",2,"pharmacy","Boehringer Ingelheim"],["58406003204","Enbrel","SURECLICK 50MG/ML SOAJ",1,"pharmacy","Amgen"],["72606002210","adalimumab-aaty (Yuflyma)","(2 PEN) 40 AJKT",2,"pharmacy","Celltrion"],["60505040603","Diclofenac","SOL 2%",1,"pharmacy",""],["78206018701","Hadlima","PUSH INJ 40/0.4ML",1,"pharmacy","Organon"],["00002144511","Taltz","80MG/ML SOAJ",1,"pharmacy","Eli Lilly"],["57894064011","Tremfya","INJ 100MG/ML",1,"pharmacy","Janssen (J and J)"],["49401008835","Benlysta SC 200 mg","INJ 4",1,"pharmacy","GSK"],["50474078184","Bimzelx","160MG/ML SOAJ",1,"pharmacy","UCB"],["00003218811","Orencia SC (ClickJect, syringe)","125MG/ML SOSY",1,"pharmacy","Bristol Myers Squibb"],["57894007002","Simponi SC","SJ 50 MG INJ 0.5 ML",1,"pharmacy","Janssen (J and J)"],["47781085289","teriparatide (generic, Bonsity)","INJ 560/2.24",1,"pharmacy","Various"],["00074024302","Humira","(2 SYRINGE) 40MG/0.4ML PSKT",2,"pharmacy","AbbVie"],["66658023407","Kineret","100MG/0.67ML SOSY",1,"pharmacy","Sobi"],["72606002209","adalimumab-aaty (Yuflyma)","ADALIMU-AATY KIT 40/0.4ML",1,"pharmacy","Celltrion"],["59137052004","Rasuvo (methotrexate)","INJ 15MG",1,"pharmacy","Medexus"],["66993098928","teriparatide (generic, Bonsity)","560MCG/2.24ML SOPN",1,"pharmacy","Various"],["00074231030","Rinvoq","30MG TB24",1,"pharmacy","AbbVie"],["78206018401","Hadlima","PUSH INJ 40/0.8ML",1,"pharmacy","Organon"],["72606002206","adalimumab-aaty (Yuflyma)","ADALIMU-AATY KIT 40/0.4ML",1,"pharmacy","Celltrion"],["50474078284","Bimzelx","320MG/2ML SOAJ",1,"pharmacy","UCB"],["60505618800","teriparatide (generic, Bonsity)","INJ 560/2.24",1,"pharmacy","Various"],["51759040202","Simlandi","2PN INJ 40/0.4ML",2,"pharmacy","Teva (Alvotech)"],["65219059601","Tyenne SC","162MG/0.9ML SOAJ",1,"pharmacy","Fresenius Kabi"],["59137054004","Rasuvo (methotrexate)","25MG/0.5ML SOAJ",1,"pharmacy","Medexus"],["68180053701","Diclofenac","SOL 2%",1,"pharmacy",""],["00024591502","Dupixent","INJ 300/2ML",1,"pharmacy",""],["78206018301","Hadlima","40MG/0.8ML SOSY",1,"pharmacy","Organon"],["57894064001","Tremfya","100MG/ML SOSY",1,"pharmacy","Janssen (J and J)"],["00597037597","Cyltezo","(2 PEN) 40MG/0.8ML AJKT",2,"pharmacy","Boehringer Ingelheim"],["57894006003","Stelara SC","PFS INJ 45MG/0.5",1,"pharmacy","Janssen (J and J)"],["00024592001","Kevzara","150MG/1.14ML SOAJ",1,"pharmacy","Sanofi"],["00074105001","Skyrizi","PFS INJ 150MG/ML",1,"pharmacy","AbbVie"],["61958250101","Biktarvy","50-200-25MG TABS",1,"pharmacy",""],["00002148401","Mounjaro","7.5MG/0.5ML SOAJ",1,"pharmacy",""],["00002249580","Zepbound","5MG/0.5ML SOAJ",1,"pharmacy",""],["47781065289","teriparatide (generic, Bonsity)","560MCG/2.24ML SOPN",1,"pharmacy","Various"],["59137053004","Rasuvo (methotrexate)","INJ 20MG",1,"pharmacy","Medexus"],["57599081800","Freestyle","LIBRE 3 SENSOR MISC",1,"pharmacy",""],["55513013760","Otezla","30MG TABS",1,"pharmacy","Amgen"],["50474071081","Cimzia prefilled syringe kit","CIMZIA-STARTER 200MG/ML PSKT",1,"either","UCB"],["00074106501","Skyrizi","180MG/1.2ML SOCT",1,"pharmacy","AbbVie"],["70792010230","Tonmya","SUB 2.8MG",1,"pharmacy",""],["00069100101","Xeljanz, Xeljanz XR","TAB 5MG",1,"pharmacy","Pfizer"],["50242022701","Xolair","INJ 300/2ML",1,"pharmacy",""],["61958200201","Descovy","200-25MG TABS",1,"pharmacy",""],["00074379902","Humira","SYRINGE KIT 40MG/0.8",1,"pharmacy","AbbVie"],["27241027030","tofacitinib (generic)","CITRATE ER 11MG TB24",1,"pharmacy","Various"],["78206018601","Hadlima","40MG/0.4ML SOSY",1,"pharmacy","Organon"],["57894016001","Infliximab unbranded (Janssen)","INJ 100MG",1,"clinic","Janssen (J and J)"],["51759040217","Simlandi","(1 PEN) 40MG/0.4ML AJKT",1,"pharmacy","Teva (Alvotech)"],["68382044614","Bosentan","TABLETS 62.5MG",1,"pharmacy",""],["73562011401","Zenpep","CAP 40000UNT",1,"pharmacy",""],["61958250103","Biktarvy","50-200-25MG TABS",1,"pharmacy",""],["00003089511","Sotyktu","6MG TABS",1,"pharmacy","Bristol Myers Squibb"],["00074107001","Skyrizi","360MG/2.4ML SOCT",1,"pharmacy","AbbVie"],["00597056520","adalimumab-adbm (unbranded Cyltezo)","(2 SYRINGE) 40 PSKT",2,"pharmacy","Boehringer Ingelheim"],["50242013801","Actemra SC (ACTPen, syringe)","INJ 162/0.9",1,"pharmacy","Genentech"],["83257002341","Yesintek (ustekinumab)","45MG/0.5ML SOSY",1,"pharmacy","Biocon"]];
+RXITEMS.forEach(a=>{const i={ndc:a[0],product:a[1],pack:a[2],mg:0,hcpcs:'',bu:'',units:a[3],home:a[4],mfr:a[5]||MFR[a[0].slice(0,5)]||'Not on file',rx:true};ITEMS.push(i);ITEM[i.ndc]=i});
+const HOMETXT={clinic:'Clinic buy and bill',pharmacy:'Pharmacy',either:'Either, always asks'};
 // A product added during testing, from a scan the item list did not know.
-function addItem(i){if(ITEM[i.ndc])return;i.custom=true;i.mfr=MFR[i.ndc.slice(0,5)]||'Not on file';i.units=i.units||1;ITEMS.push(i);ITEM[i.ndc]=i;
+function addItem(i){if(ITEM[i.ndc])return;i.custom=true;i.home=i.home||'clinic';i.mfr=MFR[i.ndc.slice(0,5)]||'Not on file';i.units=i.units||1;ITEMS.push(i);ITEM[i.ndc]=i;
   const n=i.ndc;if(n[0]==='0')NDC10[n.slice(1)]=n;if(n[5]==='0')NDC10[n.slice(0,5)+n.slice(6)]=n;if(n[9]==='0')NDC10[n.slice(0,9)+n.slice(10)]=n}
 function dropCustom(){for(let k=ITEMS.length-1;k>=0;k--)if(ITEMS[k].custom){const n=ITEMS[k].ndc;delete ITEM[n];Object.keys(NDC10).forEach(x=>{if(NDC10[x]===n)delete NDC10[x]});ITEMS.splice(k,1)}}
 // The NDC as printed on the box (4-4-2, 5-3-2 or 5-4-1, or all 11 digits) turned into the 11 digit form. Must match the 10 digits in the scan.
@@ -263,7 +278,7 @@ const mixText=m=>Object.keys(m.mix).sort((a,b)=>b-a).map(mg=>m.mix[mg]+' x '+(mg
 
 
 // ---------- state ----------
-let S, ui={site:'OC',dest:'WG',msg:{},countSite:'LM',scanned:{},manifest:null,stockSite:'',stockProd:'',stockStatus:'In stock',recallLot:'',stockType:'',stype:'Buy and bill',confirmReset:false,last:null,poOpen:false,sumOpen:null};
+let S, ui={site:'OC',dest:'WG',msg:{},countSite:'LM',scanned:{},manifest:null,stockSite:'',stockProd:'',stockStatus:'In stock',recallLot:'',stockType:'',stype:'Buy and bill',mode:'clinic',ask:null,homeAns:{},rxLast:null,rxProd:'',rxLot:'',confirmReset:false,last:null,poOpen:false,sumOpen:null};
 const KEY='rxmt_test_v8';
 function seed(){
   const t=now(), P=[], rnd=(()=>{let x=7;return()=>(x=(x*1103515245+12345)%2147483648)/2147483648})();
@@ -308,6 +323,13 @@ function seed(){
 }
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.packages&&j.manifests&&j.pos)return j}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// ---------- pharmacy stock: its own database, saved under its own key ----------
+const RXKEY='rxmt_pharm_v1';let RX;
+const rxSeed=()=>({packages:[],log:[],seq:1,po:'',acct:'CEN1'});
+function rxLoad(){try{const j=JSON.parse(localStorage.getItem(RXKEY));if(j&&j.packages&&j.log)return j}catch(e){}return null}
+function rxSave(){try{localStorage.setItem(RXKEY,JSON.stringify(RX))}catch(e){}}
+function rxLog(act,det){RX.log.unshift({t:now(),act,det})}
+const PHARM='--c:#334155;--t:#eef1f6;--d:#1e293b';
 // ---------- the order being checked in ----------
 const curPo=()=>S.pos.find(o=>o.id===S.cur)||S.pos[0];
 const poAll=o=>S.packages.filter(p=>p.po===o.id);
@@ -338,6 +360,15 @@ const inStock=(site)=>S.packages.filter(p=>p.status==='In stock'&&(!site||p.site
 const V={};
 function group(arr,key){const m=new Map();arr.forEach(x=>{const k=key(x);m.has(k)||m.set(k,[]);m.get(k).push(x)});return [...m.values()]}
 const TICK='<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const newItemCard=()=>`${ui.newItem?`<div class="card"><h2>Add this product to the item list</h2><p class="note">The scan gave NDC digits <span class="mono">${esc(ui.newItem.ndc10)}</span>, lot <span class="mono">${esc(ui.newItem.lot)}</span>, serial <span class="mono">${esc(ui.newItem.serial)}</span>. Type the NDC exactly as printed on the box, with the dashes, so the app knows how to write it in full.</p>
+    <div class="row"><label>NDC as printed on the box<input id="niNdc" placeholder="0000-0000-00" style="width:170px" class="mono"></label><label>Product name and strength<input id="niName" placeholder="Name and strength" style="width:260px"></label>
+    <label>What one carton holds<input id="niPack" placeholder="vial, 2 pens, kit" style="width:170px"></label><label>Units in a carton<input id="niUnits" type="number" min="1" value="1" style="width:110px"></label><label>Usual home<select id="niHome">${Object.keys(HOMETXT).map(k=>`<option value="${k}" ${k===(ui.mode==='pharmacy'?'pharmacy':'clinic')?'selected':''}>${HOMETXT[k]}</option>`).join('')}</select></label>
+    <button class="pri" data-act="itemAdd">Add product and check in this carton</button><button data-act="itemCancel">Cancel</button></div></div>`:''}`;
+function askCard(){const a=ui.ask;if(!a||!ITEM[a.ndc])return '';const it=ITEM[a.ndc],fromClinic=a.from==='clinic';
+  const why=it.home==='either'?'can be either clinic buy and bill stock or pharmacy stock':fromClinic?'is usually a home med, which is pharmacy stock':'is usually given in the clinic, which is buy and bill stock';
+  return `<div class="card" style="border:2px solid #f0d48a;background:#fffaf0" role="alertdialog" aria-label="Which stock is this carton"><h2>Check before adding: ${iname(a.ndc)}</h2>
+   <p class="note" style="color:var(--ink)">This product ${why}. Nothing has been added yet. Lot <span class="mono">${esc(a.lot)}</span>, serial <span class="mono">${esc(a.serial)}</span>. Which stock does this carton belong to?</p>
+   <div class="btns"><button class="pri" data-act="askClinic">Clinic buy and bill stock${fromClinic?' for '+siteName(ui.dest):''}</button><button class="pri" data-act="askPharm">Pharmacy stock</button><button data-act="askCancel">Cancel, add nothing</button></div></div>`}
 V.overview=()=>{
   const st=inStock(), soon=st.filter(p=>expState(p)==='warn'), gone=st.filter(p=>expState(p)==='bad'), wait=waiting(), o=curPo(), gap=poCells(o).reduce((a,c)=>a+c.gap,0);
   const prods=[...new Set(st.map(p=>ITEM[p.ndc].product))].sort();
@@ -377,10 +408,7 @@ V.receive=()=>{
    <div class="scanbox" style="${sv(d)}"><div class="bar"><div class="grow">3. Scanning ${ui.stype==='Buy and bill'?'':ui.stype.toLowerCase()+' '}for ${s.name}</div><div class="small">${d==='OC'?'Stays on the Orange City shelf':m?'Manifest '+m.id:'A manifest opens with the first scan'}</div></div>
     <div class="scanrow"><input id="rcvScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="rcv">Add</button><button data-act="rcvDemo">Simulate a scan</button></div></div>
    ${msg('rcv')}
-   ${ui.newItem?`<div class="card"><h2>Add this product to the item list</h2><p class="note">The scan gave NDC digits <span class="mono">${esc(ui.newItem.ndc10)}</span>, lot <span class="mono">${esc(ui.newItem.lot)}</span>, serial <span class="mono">${esc(ui.newItem.serial)}</span>. Type the NDC exactly as printed on the box, with the dashes, so the app knows how to write it in full.</p>
-    <div class="row"><label>NDC as printed on the box<input id="niNdc" placeholder="0000-0000-00" style="width:170px" class="mono"></label><label>Product name and strength<input id="niName" placeholder="Name and strength" style="width:260px"></label>
-    <label>What one carton holds<input id="niPack" placeholder="vial, 2 pens, kit" style="width:170px"></label><label>Units in a carton<input id="niUnits" type="number" min="1" value="1" style="width:110px"></label>
-    <button class="pri" data-act="itemAdd">Add product and check in this carton</button><button data-act="itemCancel">Cancel</button></div></div>`:''}
+   ${askCard()}${newItemCard()}
    ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:${SITE[last.site].c}">${TICK}</div>
      <div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Carton ${pk.filter(p=>p.site===last.site).length} for ${siteName(last.site)}. ${last.site==='OC'?'On the Orange City shelf.':'Waiting for check in there.'}</div></div>
      ${canUndo?'<button data-act="undo">Undo</button>':''}</div>
@@ -453,6 +481,41 @@ V.scanner=()=>{
     <li><b>USB Keyboard FN1 Substitution: Enable.</b> Only needed if the test above says no separator was received. It makes the scanner send the separator that sits between lot and serial.</li>
     <li><b>Enter Key (Add an Enter Key).</b> Optional. The app works with or without it.</li>
     <li><b>Leave Transmit Code ID Character off,</b> or set it to AIM. The app accepts the AIM prefix and ignores it.</li></ol></div>`};
+V.rxin=()=>{
+  const last=RX.packages.find(p=>p.id===ui.rxLast), d0=new Date();d0.setHours(0,0,0,0);const today=RX.packages.filter(p=>p.received>=d0.getTime());
+  return `<div class="head"><div class="grow"><h1>Pharmacy check in</h1><p class="sub">Pharmacy stock is kept in its own database, separate from clinic buy and bill stock.</p></div><div class="btns"><a class="btn pri" href="#rxstock">Pharmacy stock</a></div></div>
+  <div class="strip">Receiving record only. Rx30 stays the on hand count: this app does not know when a carton is dispensed.</div>
+  <div class="card"><div class="row"><label>Invoice or purchase order number<input id="rxPo" value="${esc(RX.po)}" placeholder="From the packing slip" style="width:240px"></label>
+   <label>Received from<select id="rxAcct">${ACCTS.filter(a=>a.id!=='WB').map(a=>`<option value="${a.id}" ${a.id===RX.acct?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label></div></div>
+  <div class="two"><div class="col">
+   <div class="scanbox" style="${PHARM}"><div class="bar"><div class="grow">Scanning into pharmacy stock</div><div class="small">${RX.po?'Order '+esc(RX.po):'No order number entered'}</div></div>
+    <div class="scanrow"><input id="rxScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="rxRcv">Add</button><button data-act="rxDemo">Simulate a scan</button></div></div>
+   ${msg('rx')}
+   ${askCard()}${newItemCard()}
+   ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:#334155">${TICK}</div>
+     <div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Added to pharmacy stock. Carton ${today.length} today.</div></div><button data-act="rxUndo">Undo</button></div>
+    <div class="facts"><div><span>NDC</span><b>${fmtNdc(last.ndc)}</b></div><div><span>Lot</span><b>${esc(last.lot)}</b></div><div><span>Expires</span><b>${fmtD(last.exp)}</b></div><div><span>Serial</span><b>${esc(last.serial)}</b></div><div><span>Manufacturer</span><b style="font-family:var(--sans)">${esc(ITEM[last.ndc].mfr)}</b></div><div><span>Received</span><b>${fmtDT(last.received)}</b></div></div></div>`
+    :`<div class="card"><h2>Nothing scanned in this session yet</h2><p class="note">Scan the square 2D code on each carton. A product that is usually given in the clinic will ask whether it is pharmacy stock before it is added.</p></div>`}
+  </div>
+  <div class="cooler" style="${PHARM}"><div class="ttl"><div class="grow">Received today</div><b>${today.length}</b></div><div class="hint">One line for each lot.</div>
+   <div class="lines">${group(today,p=>p.ndc+'|'+p.lot).map(g=>{const p=g[0];return `<div class="lot"><div class="q">${g.length}</div><div class="grow"><div class="nm">${iname(p.ndc)}</div><div class="dt">Lot ${esc(p.lot)}, expires ${fmtD(p.exp)}</div></div></div>`}).join('')||'<div class="hint">Nothing received today.</div>'}</div>
+   <div class="foot"><div>${RX.packages.length} cartons in the pharmacy record in total.</div></div></div></div>`};
+const rxChip=s=>s==='Recalled'?'<span class="chip bad">Recalled</span>':'<span class="chip ok">Received</span>';
+V.rxstock=()=>{
+  const list=RX.packages.filter(p=>!ui.rxProd||p.ndc===ui.rxProd).sort((a,b)=>a.exp-b.exp), ndcs=[...new Set(RX.packages.map(p=>p.ndc))].sort((a,b)=>ITEM[a].product.localeCompare(ITEM[b].product));
+  return `<div class="head"><div class="grow"><h1>Pharmacy stock</h1><p class="sub">Every carton received into the pharmacy, by NDC, lot and serial. Separate from clinic stock.</p></div><div class="btns"><a class="btn pri" href="#rxin">Pharmacy check in</a></div></div>
+  <div class="strip">Receiving record only. For the count on the shelf, use Rx30.</div>
+  <div class="card"><h2>Received by product</h2><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th class="n">Cartons received</th><th class="n">Lots</th><th>Earliest expiry</th></tr>
+   ${ndcs.map(n=>{const pk=RX.packages.filter(p=>p.ndc===n),e=pk.reduce((a,p)=>p.exp<a.exp?p:a);return `<tr><td><b>${iname(n)}</b></td><td>${esc(ITEM[n].mfr)}</td><td class="mono">${fmtNdc(n)}</td><td class="n">${pk.length}</td><td class="n">${new Set(pk.map(p=>p.lot)).size}</td><td>${expChip(e)}</td></tr>`}).join('')||'<tr><td colspan="6">Nothing has been received into the pharmacy record yet.</td></tr>'}</table></div></div>
+  <div class="card"><h2>Cartons</h2><div class="row" style="margin-bottom:10px"><label>Product<select id="rxProd"><option value="">All products</option>${ndcs.map(n=>`<option value="${n}" ${ui.rxProd===n?'selected':''}>${iname(n)}</option>`).join('')}</select></label><span class="chip">${list.length} cartons</span></div>
+   <div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Status</th><th>Received</th><th>Purchase order</th><th>Received from</th></tr>
+   ${list.map(p=>`<tr><td>${iname(p.ndc)}</td><td>${esc(ITEM[p.ndc].mfr)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${rxChip(p.status)}</td><td>${fmtDT(p.received)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td></tr>`).join('')||'<tr><td colspan="10">No cartons match.</td></tr>'}</table></div></div>`};
+V.rxrecall=()=>{
+  const q=ui.rxLot.trim().toUpperCase(), hits=q?RX.packages.filter(p=>p.lot.toUpperCase()===q):[];
+  return `<div class="head"><div class="grow"><h1>Pharmacy recall search</h1><p class="sub">Searches the pharmacy record only. Clinic stock has its own recall search.</p></div></div>
+  <div class="card"><div class="row"><label>Lot number<input id="rxLot" class="mono" value="${esc(ui.rxLot)}" placeholder="Lot on the recall notice"></label><button class="pri" data-act="rxFind">Search</button>${hits.some(p=>p.status!=='Recalled')?'<button data-act="rxRecallAll">Mark all '+hits.length+' as recalled</button>':''}</div>${msg('rxr')}
+   ${q?`<div class="tw" style="margin-top:12px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Status</th><th>Received</th><th>Purchase order</th><th>Received from</th></tr>${hits.map(p=>`<tr><td>${iname(p.ndc)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${rxChip(p.status)}</td><td>${fmtDT(p.received)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td></tr>`).join('')||'<tr><td colspan="8">No carton with that lot was received into the pharmacy record. Dispensed cartons must be traced in Rx30.</td></tr>'}</table></div>`:''}</div>`};
+V.rxlog=()=>`<div class="head"><div class="grow"><h1>Pharmacy log</h1><p class="sub">Every action on the pharmacy record.</p></div></div><div class="card"><div class="tw"><table><tr><th>When</th><th>Action</th><th>Detail</th></tr>${RX.log.slice(0,200).map(l=>`<tr><td>${fmtDT(l.t)}</td><td>${esc(l.act)}</td><td class="w">${esc(l.det)}</td></tr>`).join('')||'<tr><td colspan="3">Nothing logged yet.</td></tr>'}</table></div></div>`;
 
 V.stock=()=>{
   let list=S.packages.filter(p=>(!ui.stockSite||p.site===ui.stockSite)&&(!ui.stockProd||ITEM[p.ndc].product===ui.stockProd)&&(!ui.stockStatus||p.status===ui.stockStatus)&&(!ui.stockType||p.source===ui.stockType));
@@ -527,7 +590,7 @@ V.recall=()=>{
   <div class="row"><label>Lot number<input id="rcLot" value="${esc(ui.recallLot||'')}" placeholder="Try 334817"></label><button class="pri" data-act="rcGo">Search</button>${hit.some(p=>p.status==='In stock')?`<button data-act="rcPull">Mark the in stock packages as Recalled</button>`:''}</div>${msg('rc')}
   ${q?`<div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Clinic</th><th>Status</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Purchase order</th><th>Received from</th><th>Manufacturer</th></tr>${hit.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td><td>${esc(ITEM[p.ndc].mfr)}</td></tr>`).join('')||'<tr><td colspan="11">No package with that lot has ever been received.</td></tr>'}</table></div>`:''}</div>`};
 
-V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Built from the buy and bill lines on the Distributor Master for the last twelve months. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>Package</th><th>NDC</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}${i.custom?" <span class=\"chip info\">Added in testing</span>":""}</td><td>${esc(i.mfr)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
+V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Clinic products come from the buy and bill lines on the Distributor Master. Pharmacy products are every NDC with five or more pharmacy fills in the twelve months, with the package text as filed on the claim. Usual home decides when the app asks which stock a carton belongs to. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>Package</th><th>NDC</th><th>Usual home</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}${i.custom?" <span class=\"chip info\">Added in testing</span>":""}</td><td>${esc(i.mfr)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td>${HOMETXT[i.home]}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
  <div class="card"><h2>Purchasing accounts</h2><p class="note">Every package carries the account it was bought on, so stock bought on different accounts stays apart and a change of account shows up package by package.</p><div class="tw"><table><tr><th>Account</th><th>Set up</th></tr>${ACCTS.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.b340==='Yes'?'<span class="chip ok">Yes</span>':'<span class="chip warn">'+a.b340+'</span>'}</td></tr>`).join('')}</table></div></div>`;
 
 V.log=()=>`<div class="card"><h2>Activity log</h2><p class="note">Every action is recorded with the time and the site it was done from. The working app will record the signed in user.</p><div class="tw"><table><tr><th>When</th><th>From</th><th>Action</th><th>Detail</th></tr>${S.log.slice(0,200).map(l=>`<tr><td>${fmtDT(l.t)}</td><td>${esc(l.who)}</td><td>${esc(l.act)}</td><td class="w">${esc(l.det)}</td></tr>`).join('')}</table></div></div>`;
@@ -537,17 +600,19 @@ const msg=k=>ui.msg[k]?`<div class="msg ${ui.msg[k][0]}" role="status">${esc(ui.
 function say(k,kind,text){ui.msg={[k]:[kind,text]}}
 
 // ---------- actions ----------
-function receive(raw){
+function receive(raw,opt){
   const r=parseScan(raw); if(r.error)return say('rcv','bad',r.error);
   ui.newItem=null;
   if(r.unknown){ui.newItem={raw:String(raw),gtin:r.gtin,ndc10:r.gtin.slice(3,13),lot:r.lot,serial:r.serial};return say('rcv','warn','The scan read correctly, but this product is not on the item list yet (NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. Fill in the product below to add it and check this carton in.')}
   if(!r.serial||!r.lot)return say('rcv','bad','That scan has no '+(!r.serial?'serial number':'lot number')+'. Scan the square 2D code on the carton, not the straight line barcode. Nothing was added. If this happens on every carton, run the test on the Scanner setup screen.');
   if(S.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rcv','warn','That carton was already scanned (same serial number). Nothing was added.');
+  if(RX.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rcv','warn','That carton is already in pharmacy stock (same serial number). Nothing was added.');
+  {const h=ITEM[r.ndc].home;if(!opt&&h!=='clinic'&&!(h==='either'&&ui.homeAns[r.ndc]==='clinic')){ui.ask={raw:String(raw),ndc:r.ndc,from:'clinic',lot:r.lot,serial:r.serial};return}}
   const o=curPo(),dest=ui.dest,it=ITEM[r.ndc],man=dest==='OC'?null:openManifest(dest);
   const before=poPk(o).filter(p=>p.site===dest&&p.ndc===r.ndc).length, q=ordQty(o,dest,r.ndc);
   const p={id:'P'+(S.seq++),ndc:r.ndc,lot:r.lot,exp:r.exp||now()+365*day,serial:r.serial,acct:o.acct,po:o.id,received:now(),site:dest,man:man&&man.id,status:man?'Awaiting check in':'In stock',units:it.units,source:ui.stype};const bb=isBB(p);if(!bb)p.acct='WB';
   S.packages.push(p); if(man)man.pk.push(p.id); ui.last=p.id;
-  log('Scanned at Orange City',it.product+' '+it.pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+', '+p.source+(bb?', order '+o.id+', on '+acctName(o.acct):', administration only')+(man?', for '+siteName(dest)+' on manifest '+man.id:', onto the Orange City shelf'));
+  log('Scanned at Orange City',it.product+' '+it.pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+', '+p.source+(bb?', order '+o.id+', on '+acctName(o.acct):', administration only')+(man?', for '+siteName(dest)+' on manifest '+man.id:', onto the Orange City shelf')+(opt?'. Confirmed as buy and bill stock at the home med prompt':''));
   const w=[];
   if(r.guessed)w.push('The scanner did not send the separator between fields, so the app worked out where the serial and lot begin. Check the lot and serial below against the box.');
   if(!r.exp)w.push('No expiration date was in the scan, so one year from today was filled in. Check the carton.');
@@ -558,6 +623,23 @@ function receive(raw){
   else if(o.lines.length&&before>=q)w.push(siteName(dest)+' ordered '+q+' and this is carton '+(before+1)+'.');
   if(w.length)say('rcv','warn','Added, but check: '+w.join(' '));
 }
+function rxReceive(raw,opt){
+  const r=parseScan(raw);if(r.error)return say('rx','bad',r.error);ui.newItem=null;
+  if(r.unknown){ui.newItem={raw:String(raw),gtin:r.gtin,ndc10:r.gtin.slice(3,13),lot:r.lot,serial:r.serial};return say('rx','warn','The scan read correctly, but this product is not on the item list yet (NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. Fill in the product below to add it and check this carton in.')}
+  if(!r.serial||!r.lot)return say('rx','bad','That scan has no '+(!r.serial?'serial number':'lot number')+'. Scan the square 2D code on the carton, not the straight line barcode. Nothing was added.');
+  if(RX.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rx','warn','That carton is already in pharmacy stock (same serial number). Nothing was added.');
+  if(S.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rx','warn','That carton is already in clinic stock (same serial number). Nothing was added.');
+  const it=ITEM[r.ndc];if(!opt&&it.home!=='pharmacy'){ui.ask={raw:String(raw),ndc:r.ndc,from:'pharmacy',lot:r.lot,serial:r.serial};return}
+  const p={id:'R'+(RX.seq++),ndc:r.ndc,lot:r.lot,exp:r.exp||now()+365*day,serial:r.serial,acct:RX.acct,po:RX.po,received:now(),status:'Received',units:it.units};
+  RX.packages.push(p);ui.rxLast=p.id;rxLog('Received into pharmacy stock',it.product+' '+it.pack+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+', serial '+p.serial+(p.po?', order '+p.po:'')+', from '+acctName(p.acct)+(opt?'. Confirmed as pharmacy stock at the prompt':''));
+  const w=[];if(r.guessed)w.push('The scanner did not send the separator between fields, so the app worked out where the serial and lot begin. Check them against the box.');
+  if(!r.exp)w.push('No expiration date was in the scan, so one year from today was filled in. Check the carton.');
+  if(p.exp<now())w.push('This carton is already expired.');else if(p.exp<now()+60*day)w.push('Short dated: expires '+fmtD(p.exp)+'.');
+  if(!RX.po)w.push('No invoice or purchase order number is entered.');
+  if(w.length)say('rx','warn','Added to pharmacy stock, but check: '+w.join(' '));
+}
+function rxDemo(){const c=ITEMS.filter(i=>i.rx&&i.home==='pharmacy'),it=c[Math.floor(Math.random()*Math.min(14,c.length))],d=new Date(now()+(200+Math.random()*500)*day),y=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  return '(01)'+gtinFor(it.ndc)+'(17)'+y+'(10)RX'+Math.floor(1000+Math.random()*8999)+'(21)'+String(Math.floor(1e11+Math.random()*8e11))}
 function demoScan(){
   const o=curPo(), g=poCells(o).filter(c=>c.site===ui.dest&&c.gap), it=g.length?ITEM[g[0].ndc]:ITEMS[Math.floor(Math.random()*12)];
   const same=poPk(o).filter(p=>p.ndc===it.ndc), ref=same.length&&Math.random()<.75?same[same.length-1]:null;
@@ -608,11 +690,22 @@ Object.assign(ACT,{
   pickType(el){ui.stype=el.dataset.type},
   scClear(){ui.sc=null},
   itemCancel(){ui.newItem=null},
+  askCancel(){const a=ui.ask;ui.ask=null;say(a&&a.from==='pharmacy'?'rx':'rcv','warn','Nothing was added.')},
+  askClinic(){const a=ui.ask;ui.ask=null;if(!a)return;
+    if(a.from==='pharmacy'){rxLog('Stock check at the prompt',ITEM[a.ndc].product+' '+ITEM[a.ndc].pack+', serial '+a.serial+': answered clinic buy and bill stock, not added here');return say('rx','warn','Nothing was added to pharmacy stock. Switch to Clinic buy and bill and scan this carton on Check in, where you pick the clinic it is for.')}
+    if(ITEM[a.ndc].home==='either')ui.homeAns[a.ndc]='clinic';receive(a.raw,{c:1})},
+  askPharm(){const a=ui.ask;ui.ask=null;if(!a)return;const fromClinic=a.from==='clinic';if(fromClinic)log('Stock check at the prompt',ITEM[a.ndc].product+' '+ITEM[a.ndc].pack+', serial '+a.serial+': answered pharmacy stock, added to the pharmacy record, not to '+siteName(ui.dest));
+    rxReceive(a.raw,{c:1});rxSave();if(fromClinic){const m=ui.msg.rx;say('rcv',m&&m[0]==='bad'?'bad':'warn',m&&m[0]==='bad'?m[1]:'Added to pharmacy stock, not to '+siteName(ui.dest)+'. It will not show in clinic stock, counts or the order.')}},
+  rxRcv(){const v=document.getElementById('rxScan').value;if(!v.trim())return say('rx','bad','Scan a carton first.');rxReceive(v)},
+  rxDemo(){rxReceive(rxDemo())},
+  rxUndo(){const p=RX.packages.find(x=>x.id===ui.rxLast);if(!p)return;RX.packages=RX.packages.filter(x=>x.id!==p.id);ui.rxLast=null;rxLog('Scan undone',ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', lot '+p.lot+', serial '+p.serial);say('rx','warn','Scan removed from pharmacy stock: '+ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', serial '+p.serial+'.')},
+  rxFind(){ui.rxLot=document.getElementById('rxLot').value},
+  rxRecallAll(){ui.rxLot=document.getElementById('rxLot').value;const q=ui.rxLot.trim().toUpperCase(),h=RX.packages.filter(p=>p.lot.toUpperCase()===q&&p.status!=='Recalled');h.forEach(p=>p.status='Recalled');rxLog('Lot marked as recalled','Lot '+q+': '+h.length+' cartons in the pharmacy record');say('rxr','ok',h.length+' cartons marked as recalled. Cartons already dispensed must be traced in Rx30.')},
   itemAdd(){const x=ui.newItem;if(!x)return;const g=id=>document.getElementById(id).value.trim(),ndc=ndc11From(g('niNdc'),x.ndc10),name=g('niName'),pack=g('niPack'),units=Math.round(+g('niUnits'))||1;
-    if(!ndc)return say('rcv','bad','That NDC does not match the digits in the scan ('+x.ndc10+'). Type it exactly as printed on the box, with the dashes.');
-    if(!name||!pack)return say('rcv','bad','Enter the product name and what one carton holds.');
-    const it={ndc,product:name,pack,mg:0,hcpcs:'',bu:'',units};addItem(it);S.custom=(S.custom||[]).concat([{ndc,product:name,pack,mg:0,hcpcs:'',bu:'',units}]);
-    log('Product added to item list',name+' '+pack+', NDC '+fmtNdc(ndc)+', '+units+' in a carton');ui.newItem=null;ui.msg={};receive(x.raw)},
+    if(!ndc)return say(ui.mode==='pharmacy'?'rx':'rcv','bad','That NDC does not match the digits in the scan ('+x.ndc10+'). Type it exactly as printed on the box, with the dashes.');
+    if(!name||!pack)return say(ui.mode==='pharmacy'?'rx':'rcv','bad','Enter the product name and what one carton holds.');
+    const home=g('niHome')||'clinic',it={ndc,product:name,pack,mg:0,hcpcs:'',bu:'',units,home};addItem(it);S.custom=(S.custom||[]).concat([{ndc,product:name,pack,mg:0,hcpcs:'',bu:'',units,home}]);
+    log('Product added to item list',name+' '+pack+', NDC '+fmtNdc(ndc)+', '+units+' in a carton');ui.newItem=null;ui.msg={};if(ui.mode==='pharmacy'){rxLog('Product added to item list',name+' '+pack+', NDC '+fmtNdc(ndc));rxReceive(x.raw)}else receive(x.raw)},
   pickSite(el){ui.site=el.dataset.site;document.getElementById('siteSel').value=ui.site},
   togglePo(){ui.poOpen=!ui.poOpen},
   poAdd(){const v=document.getElementById('poNew').value.trim();if(!v)return say('po','bad','Type the purchase order number first.');if(S.pos.some(o=>o.id===v))return say('po','warn','That purchase order is already in the list. Pick it from the list.');
@@ -656,26 +749,31 @@ function colTools(v){
 }
 // ---------- shell ----------
 const VIEWS=Object.keys(V);
-function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:'overview'}
+const SHARED=['items','scanner'];
+function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:(ui.mode==='pharmacy'?'rxin':'overview')}
 function render(){
-  const v=cur();document.querySelectorAll('#nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const v=cur();if(!SHARED.includes(v))ui.mode=v.startsWith('rx')?'pharmacy':'clinic';try{localStorage.setItem('rxmt_mode',ui.mode)}catch(e){}
+  const ph=ui.mode==='pharmacy';document.getElementById('nav').hidden=ph;document.getElementById('navRx').hidden=!ph;document.getElementById('siteLab').hidden=ph;
+  document.getElementById('modeClinic').className=ph?'':'on';document.getElementById('modePharm').className=ph?'on':'';document.getElementById('modeClinic').setAttribute('aria-pressed',!ph);document.getElementById('modePharm').setAttribute('aria-pressed',ph);
+  document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
-  document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log'})[v]+', Rx Meds Tracker test build';
+  document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
   colTools(v);
+  const ask=document.querySelector('#view [role=alertdialog]');if(ask){try{ask.scrollIntoView({block:'center'});ask.querySelector('button').focus({preventScroll:true})}catch(e){}return}
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
-  document.getElementById('resetBtn').textContent=ui.confirmReset?'Click again to reset':'Reset sample data';
+  document.getElementById('resetBtn').textContent=ui.confirmReset?'Click again to confirm':ui.mode==='pharmacy'?'Clear pharmacy test data':'Reset sample data';
 }
 document.getElementById('view').addEventListener('click',e=>{const cs=e.target.closest('[data-colset]');if(cs){const v=cur();if(cs.dataset.colset==='all')PREF[v]=[];else delete PREF[v];savePref();render();return}
-  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();if(location.hash===h)render()});
-document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd'}[e.target.id];if(a){e.preventDefault();ui.msg={};ACT[a]();save();render()}});
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();rxSave();if(location.hash===h)render()});
+document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind'}[e.target.id];if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
   if(e.target.dataset.col!==undefined){const w=cur(),box=e.target.closest('.colbox');PREF[w]=[...box.querySelectorAll('input[data-col]')].filter(x=>!x.checked).map(x=>x.dataset.col);savePref();render();return}
-  if(id==='fSite')ui.stockSite=v;else if(id==='fType')ui.stockType=v;else if(id==='fProd')ui.stockProd=v;else if(id==='fStat')ui.stockStatus=v;else if(id==='cntSite'){ui.countSite=v;ui.scanned={};ui.extra=[]}
+  if(id==='rxPo'){RX.po=v.trim();rxSave()}else if(id==='rxAcct'){RX.acct=v;rxSave()}else if(id==='rxProd')ui.rxProd=v;else if(id==='fSite')ui.stockSite=v;else if(id==='fType')ui.stockType=v;else if(id==='fProd')ui.stockProd=v;else if(id==='fStat')ui.stockStatus=v;else if(id==='cntSite'){ui.countSite=v;ui.scanned={};ui.extra=[]}
   else if(id==='poSel'){S.cur=v;ui.last=null;save()}else if(id==='poAcct'){curPo().acct=v;log('Purchasing account changed','Order '+curPo().id+' now on '+acctName(v))}else return;render()});
 // ---------- handheld scanner support ----------
 // A scanner in keyboard mode types the code. The separator inside a GS1 code (character 29) arrives as Ctrl+] and a browser
 // drops it, so it is caught here and put into the box. A scan also adds itself when it stops arriving, for scanners that send no Enter.
-const SCAN_ACT={rcvScan:'rcv',ciScan:'ci',cntScan:'cntScan'};
+const SCAN_ACT={rcvScan:'rcv',ciScan:'ci',cntScan:'cntScan',rxScan:'rxRcv'};
 const isGS=e=>(e.ctrlKey&&(e.key===']'||e.code==='BracketRight'))||e.key==='\x1d'||e.keyCode===29;
 function putGS(el){const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+'\x1d'+el.value.slice(b);try{el.setSelectionRange(a+1,a+1)}catch(x){}}
 let burst={id:'',t0:0,last:0,n:0,timer:0}, scRec=null, scTimer=0;
@@ -688,13 +786,15 @@ document.getElementById('view').addEventListener('keydown',e=>{const el=e.target
   if(isGS(e)){e.preventDefault();putGS(el);el.dispatchEvent(new Event('input',{bubbles:true}))}},true);
 document.getElementById('view').addEventListener('input',e=>{const el=e.target,act=SCAN_ACT[el.id];if(!act)return;const t=performance.now();
   if(burst.id!==el.id||t-burst.last>120)burst={id:el.id,t0:t,last:t,n:0,timer:0};burst.n++;burst.last=t;clearTimeout(burst.timer);
-  burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count'}[b.id])return;
-    if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();render()}},180)});
+  burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin'}[b.id])return;
+    if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 document.getElementById('siteSel').innerHTML=SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
 document.getElementById('siteSel').addEventListener('change',e=>{ui.site=e.target.value;render()});
-document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}ui.confirmReset=false;S=seed();ui.msg={};ui.manifest=null;ui.scanned={};ui.last=null;ui.sumOpen=null;ui.stype='Buy and bill';ui.newItem=null;dropCustom();save();render()});
+document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}ui.confirmReset=false;ui.ask=null;if(ui.mode==='pharmacy'){RX=rxSeed();ui.rxLast=null;ui.msg={};rxSave();render();return}S=seed();ui.homeAns={};ui.msg={};ui.manifest=null;ui.scanned={};ui.last=null;ui.sumOpen=null;ui.stype='Buy and bill';ui.newItem=null;dropCustom();save();render()});
 addEventListener('hashchange',()=>{const keep=ui.msg.man&&cur()==='manifests'?ui.msg:{};ui.msg=keep;render()});
-function start(d){S=(d&&d.S&&d.S.pos&&d.S)||load()||seed();(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
+document.getElementById('modeClinic').addEventListener('click',()=>{ui.mode='clinic';ui.msg={};if(location.hash==='#overview')render();else location.hash='overview'});
+document.getElementById('modePharm').addEventListener('click',()=>{ui.mode='pharmacy';ui.msg={};if(location.hash==='#rxin')render();else location.hash='rxin'});
+function start(d){RX=rxLoad()||rxSeed();try{ui.mode=localStorage.getItem('rxmt_mode')==='pharmacy'?'pharmacy':'clinic'}catch(e){}S=(d&&d.S&&d.S.pos&&d.S)||load()||seed();(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
 try{window.claude?.hot?.snapshot(()=>({S,ui:{site:ui.site,dest:ui.dest,countSite:ui.countSite,stockSite:ui.stockSite,stockProd:ui.stockProd,stockStatus:ui.stockStatus}}))}catch(e){}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
 
