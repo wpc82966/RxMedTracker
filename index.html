@@ -104,6 +104,10 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 .lot .dt{font-size:13px;color:var(--muted)}
 .cooler .foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--d);font-weight:600}
 .cooler .foot button{min-height:50px;border-radius:10px;border:0;background:var(--d);color:#fff;font-size:15px;font-weight:700;justify-content:center}
+.keys{font-family:var(--mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-wrap:anywhere;line-height:1.9}
+.keys mark{background:var(--nav);color:#fff;border-radius:4px;padding:1px 6px;margin:0 2px;font-size:12px}
+.check{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.check li{display:flex;gap:10px;align-items:baseline}
 .cols{font-size:14px}
 .cols summary{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-weight:600;cursor:pointer;list-style:none}
 .cols summary::-webkit-details-marker{display:none}
@@ -128,10 +132,10 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v9</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v10</span></div>
   <nav id="nav" aria-label="Screens">
     <a href="#overview">Overview</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a>
-    <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#log">Log</a>
+    <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#log">Log</a>
   </nav>
   <div class="sidefoot">
     <label>Working at <select id="siteSel"></select></label>
@@ -405,6 +409,28 @@ V.summary=()=>{
    <label>Cartons<input id="shQty" type="number" min="1" value="${firstGap?firstGap.gap:1}" style="width:100px"></label>
    <label>Reason<select id="shWhy">${REASONS.map(r=>`<option>${r}</option>`).join('')}</select></label><button data-act="shortSave">Log it</button></div>
    ${o.shorts.length?`<div class="tw" style="margin-top:12px"><table><tr><th>When</th><th>Clinic</th><th>Product</th><th class="n">Cartons</th><th>Reason</th><th></th></tr>${o.shorts.map((l,i)=>`<tr><td>${fmtDT(l.t)}</td><td>${siteChip(l.site)}</td><td>${iname(l.ndc)}</td><td class="n">${l.qty}</td><td>${esc(l.why)}</td><td><button class="sm" data-act="shortDel" data-i="${i}">Remove</button></td></tr>`).join('')}</table></div>`:''}</div>`};
+V.scanner=()=>{
+  const r=ui.sc;let res='';
+  if(r){const p=parseScan(r.text),ok=!p.error&&!p.unknown&&p.serial&&p.lot;
+    res=`<div class="card"><h2>What the scanner sent</h2>
+    <div class="keys">${r.keys.map(k=>k.gs?'<mark>separator</mark>':k.enter?'<mark>Enter</mark>':k.other?'<mark>'+esc(k.other)+'</mark>':esc(k.ch)).join('')||'Nothing received.'}</div>
+    <ul class="check" style="margin-top:14px">
+     <li>${r.n>=16?'<span class="chip ok">Good</span>':'<span class="chip bad">Problem</span>'}<span>${r.n} characters in ${r.ms} ms${r.n>=16?'.':'. That is too short for the square 2D code on a carton. The straight line barcode does not carry lot or serial.'}</span></li>
+     <li>${r.gs?'<span class="chip ok">Good</span>':'<span class="chip warn">Check</span>'}<span>${r.gs?'Separator received ('+esc(r.gsHow)+'). Lot and serial will not run together.':'No separator was received. If the code holds the lot or the serial in the middle, the app cannot tell where one ends and the next begins. See step 2 below.'}</span></li>
+     <li>${r.enter?'<span class="chip ok">Good</span>':'<span class="chip">Fine</span>'}<span>${r.enter?'The scanner sends Enter after each scan.':'The scanner does not send Enter. The app adds the carton by itself when a scan stops arriving, so nothing needs changing.'}</span></li>
+     <li>${ok?'<span class="chip ok">Good</span>':'<span class="chip bad">Problem</span>'}<span>${p.error?esc(p.error):p.unknown?'The code read correctly, but this product is not on the item list (product code '+esc(p.gtin)+').':!p.serial||!p.lot?'The code read, but the '+(!p.serial?'serial':'lot')+' is missing. This is what a missing separator looks like.':'The app read every field it needs.'}</span></li></ul>
+    ${!p.error?`<div class="facts"><div><span>Product</span><b style="font-family:var(--sans)">${p.ndc?iname(p.ndc):'Not on the item list'}</b></div><div><span>NDC</span><b>${p.ndc?fmtNdc(p.ndc):''}</b></div><div><span>Lot</span><b>${esc(p.lot)}</b></div><div><span>Expires</span><b>${p.exp?fmtD(p.exp):''}</b></div><div><span>Serial</span><b>${esc(p.serial)}</b></div></div>`:''}
+    <p class="note" style="margin-top:12px">Nothing on this screen is added to stock.</p></div>`}
+  return `<div class="head"><div class="grow"><h1>Scanner setup</h1><p class="sub">Plug the scanner into a USB port, then test it here before checking in real stock.</p></div></div>
+  <div class="scanbox"><div class="bar"><div class="grow">Scanner test</div><div class="small">Nothing is saved</div></div>
+   <div class="scanrow"><input id="scTest" class="scan" placeholder="Click here, then scan any drug carton" autocomplete="off" aria-label="Scanner test"><button data-act="scClear">Clear</button></div></div>
+  ${res}
+  <div class="card"><h2>Setting up a Zebra scanner</h2><p class="note">Settings are changed by scanning programming barcodes from the Zebra Product Reference Guide for your model. Each name below is the heading to look for in that guide.</p>
+   <ol style="margin:0;padding-left:20px;display:grid;gap:8px;max-width:80ch">
+    <li><b>USB Device Type: HID Keyboard.</b> This makes the scanner type into the app like a keyboard. Most arrive set this way.</li>
+    <li><b>USB Keyboard FN1 Substitution: Enable.</b> Only needed if the test above says no separator was received. It makes the scanner send the separator that sits between lot and serial.</li>
+    <li><b>Enter Key (Add an Enter Key).</b> Optional. The app works with or without it.</li>
+    <li><b>Leave Transmit Code ID Character off,</b> or set it to AIM. The app accepts the AIM prefix and ignores it.</li></ol></div>`};
 
 V.stock=()=>{
   let list=S.packages.filter(p=>(!ui.stockSite||p.site===ui.stockSite)&&(!ui.stockProd||ITEM[p.ndc].product===ui.stockProd)&&(!ui.stockStatus||p.status===ui.stockStatus)&&(!ui.stockType||p.source===ui.stockType));
@@ -492,7 +518,7 @@ function say(k,kind,text){ui.msg={[k]:[kind,text]}}
 function receive(raw){
   const r=parseScan(raw); if(r.error)return say('rcv','bad',r.error);
   if(r.unknown)return say('rcv','bad','This product is not on the item list yet (product code '+r.gtin+', NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. It needs adding under Items and accounts first.');
-  if(!r.serial||!r.lot)return say('rcv','bad','That scan has no '+(!r.serial?'serial number':'lot number')+'. Scan the square 2D code on the carton, not the straight line barcode. Nothing was added.');
+  if(!r.serial||!r.lot)return say('rcv','bad','That scan has no '+(!r.serial?'serial number':'lot number')+'. Scan the square 2D code on the carton, not the straight line barcode. Nothing was added. If this happens on every carton, run the test on the Scanner setup screen.');
   if(S.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rcv','warn','That carton was already scanned (same serial number). Nothing was added.');
   const o=curPo(),dest=ui.dest,it=ITEM[r.ndc],man=dest==='OC'?null:openManifest(dest);
   const before=poPk(o).filter(p=>p.site===dest&&p.ndc===r.ndc).length, q=ordQty(o,dest,r.ndc);
@@ -556,6 +582,7 @@ Object.assign(ACT,{
   rcvDemo(){receive(demoScan())},
   pickDest(el){ui.dest=el.dataset.site},
   pickType(el){ui.stype=el.dataset.type},
+  scClear(){ui.sc=null},
   pickSite(el){ui.site=el.dataset.site;document.getElementById('siteSel').value=ui.site},
   togglePo(){ui.poOpen=!ui.poOpen},
   poAdd(){const v=document.getElementById('poNew').value.trim();if(!v)return say('po','bad','Type the purchase order number first.');if(S.pos.some(o=>o.id===v))return say('po','warn','That purchase order is already in the list. Pick it from the list.');
@@ -603,7 +630,7 @@ function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:
 function render(){
   const v=cur();document.querySelectorAll('#nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
-  document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',log:'Log'})[v]+', Rx Meds Tracker test build';
+  document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log'})[v]+', Rx Meds Tracker test build';
   colTools(v);
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
   document.getElementById('resetBtn').textContent=ui.confirmReset?'Click again to reset':'Reset sample data';
@@ -615,6 +642,24 @@ document.getElementById('view').addEventListener('change',e=>{const id=e.target.
   if(e.target.dataset.col!==undefined){const w=cur(),box=e.target.closest('.colbox');PREF[w]=[...box.querySelectorAll('input[data-col]')].filter(x=>!x.checked).map(x=>x.dataset.col);savePref();render();return}
   if(id==='fSite')ui.stockSite=v;else if(id==='fType')ui.stockType=v;else if(id==='fProd')ui.stockProd=v;else if(id==='fStat')ui.stockStatus=v;else if(id==='cntSite'){ui.countSite=v;ui.scanned={};ui.extra=[]}
   else if(id==='poSel'){S.cur=v;ui.last=null;save()}else if(id==='poAcct'){curPo().acct=v;log('Purchasing account changed','Order '+curPo().id+' now on '+acctName(v))}else return;render()});
+// ---------- handheld scanner support ----------
+// A scanner in keyboard mode types the code. The separator inside a GS1 code (character 29) arrives as Ctrl+] and a browser
+// drops it, so it is caught here and put into the box. A scan also adds itself when it stops arriving, for scanners that send no Enter.
+const SCAN_ACT={rcvScan:'rcv',ciScan:'ci',cntScan:'cntScan'};
+const isGS=e=>(e.ctrlKey&&(e.key===']'||e.code==='BracketRight'))||e.key==='\x1d'||e.keyCode===29;
+function putGS(el){const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+'\x1d'+el.value.slice(b);try{el.setSelectionRange(a+1,a+1)}catch(x){}}
+let burst={id:'',t0:0,last:0,n:0,timer:0}, scRec=null, scTimer=0;
+function scDone(){if(!scRec)return;const el=document.getElementById('scTest');const r=scRec;scRec=null;r.text=el?el.value:r.keys.map(k=>k.gs?'\x1d':k.ch||'').join('');r.ms=Math.round(r.last-r.t0);ui.sc=r;if(cur()==='scanner')render()}
+document.getElementById('view').addEventListener('keydown',e=>{const el=e.target;if(!el.classList||!el.classList.contains('scan'))return;
+  if(el.id==='scTest'){const t=performance.now();if(!scRec){scRec={keys:[],t0:t,last:t,n:0,gs:false,gsHow:'',enter:false};el.value=''}scRec.last=t;clearTimeout(scTimer);scTimer=setTimeout(scDone,500);
+    if(isGS(e)){e.preventDefault();putGS(el);scRec.gs=true;scRec.gsHow=e.ctrlKey?'as Ctrl+]':'as character 29';scRec.keys.push({gs:1});scRec.n++;return}
+    if(e.key==='Enter'){e.preventDefault();scRec.enter=true;scRec.keys.push({enter:1});clearTimeout(scTimer);scDone();return}
+    if(e.key.length===1&&!e.ctrlKey&&!e.altKey){scRec.keys.push({ch:e.key});scRec.n++}else if(!['Shift','Control','Alt','Meta','CapsLock'].includes(e.key))scRec.keys.push({other:(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+e.key});return}
+  if(isGS(e)){e.preventDefault();putGS(el);el.dispatchEvent(new Event('input',{bubbles:true}))}},true);
+document.getElementById('view').addEventListener('input',e=>{const el=e.target,act=SCAN_ACT[el.id];if(!act)return;const t=performance.now();
+  if(burst.id!==el.id||t-burst.last>120)burst={id:el.id,t0:t,last:t,n:0,timer:0};burst.n++;burst.last=t;clearTimeout(burst.timer);
+  burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count'}[b.id])return;
+    if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();render()}},180)});
 document.getElementById('siteSel').innerHTML=SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
 document.getElementById('siteSel').addEventListener('change',e=>{ui.site=e.target.value;render()});
 document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}ui.confirmReset=false;S=seed();ui.msg={};ui.manifest=null;ui.scanned={};ui.last=null;ui.sumOpen=null;ui.stype='Buy and bill';save();render()});
