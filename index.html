@@ -140,7 +140,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v23</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v24</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
@@ -246,6 +246,9 @@ const REASONS=['Short shipped','Damaged','Wrong item sent','Arrived warm','Back 
 // The 14 digit GTIN on a US drug package holds the 10 digit NDC in positions 4 to 13.
 const NDC10={};ITEMS.forEach(i=>{const n=i.ndc;if(n[0]==='0')NDC10[n.slice(1)]=n;if(n[5]==='0')NDC10[n.slice(0,5)+n.slice(6)]=n;if(n[9]==='0')NDC10[n.slice(0,9)+n.slice(10)]=n});
 function gtinFor(ndc11){const c=Object.keys(NDC10).find(k=>NDC10[k]===ndc11);if(!c)return null;const b='003'+c;let s=0;for(let i=0;i<13;i++)s+=(+b[i])*(i%2===0?3:1);return b+((10-s%10)%10)}
+// Product codes that start with a digit other than 0 usually mean a case. Some makers mark their normal carton that way (Cimzia does).
+// Those known cartons are listed here; staff can confirm more, and the answer is remembered on this computer.
+const CGKEY='rxmt_cartongtin_v1';const CARTONGTIN=new Set(['10350474710798']);try{(JSON.parse(localStorage.getItem(CGKEY))||[]).forEach(g=>{if(/^\d{14}$/.test(g))CARTONGTIN.add(g)})}catch(e){}
 function parseScan(raw){
   let s=String(raw||'').trim().replace(/^\]d2/i,'').replace(/<GS>/gi,'\x1d');
   const out={};
@@ -284,7 +287,9 @@ function parseScan(raw){
   }
   if(out['00']&&!out['01'])return {error:'That is a shipping label for a tote or pallet, not a drug carton. Open it and scan the square 2D code on each carton inside.'};
   if(!out['01']||!/^\d{14}$/.test(out['01']))return {error:'No 14 digit product code found in the scan. Scan the square 2D barcode on the carton.'};
-  if(out['01'][0]!=='0')return {error:'That is a case label. A case has its own serial number and does not list the cartons inside. Open the case and scan each carton, so every carton serial is on record.'};
+  if(out['01'][0]!=='0'){const nd0=NDC10[out['01'].slice(3,13)],sr=out['21']||'';let seen=false;
+    try{seen=!!(nd0&&sr&&((typeof S!=='undefined'&&S&&S.packages.some(p=>p.ndc===nd0&&p.serial===sr))||(typeof RX!=='undefined'&&RX&&RX.packages.some(p=>p.ndc===nd0&&p.serial===sr))))}catch(e){}
+    if(!CARTONGTIN.has(out['01'])&&!seen)return {error:'That code is marked as a case. A case has its own serial number and does not list the cartons inside. Open the case and scan each carton, so every carton serial is on record.',caseGtin:out['01'],caseNdc:nd0||null}}
   const ndc=NDC10[out['01'].slice(3,13)];
   let exp=null;if(out['17']&&/^\d{6}$/.test(out['17'])){const y=2000+ +out['17'].slice(0,2),m=+out['17'].slice(2,4),d=+out['17'].slice(4,6)||new Date(y,m,0).getDate();exp=new Date(y,m-1,d).getTime()}
   return {gtin:out['01'],ndc,exp,lot:out['10']||'',serial:out['21']||'',unknown:!ndc,guessed:!!out.guess,amb:!!out.amb};
@@ -454,6 +459,13 @@ const fixCard=()=>{const x=ui.fix;if(!x||!ITEM[x.ndc])return '';const d=x.exp?ne
 function fixExp(t){t=String(t||'').trim();let m=t.match(/^(\d{1,2})[\/\-.](\d{4}|\d{2})$/),mo,dd=0,yy;
   if(m){mo=+m[1];yy=+m[2]}else if((m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})$/))){mo=+m[1];dd=+m[2];yy=+m[3]}else return null;
   if(yy<100)yy+=2000;if(mo<1||mo>12||dd>31||yy<2020||yy>2060)return null;return String(yy).slice(2)+String(mo).padStart(2,'0')+String(dd).padStart(2,'0')}
+function scanErr(r,raw,from){
+  if(r.caseGtin&&r.caseNdc&&ITEM[r.caseNdc]){ui.caseAsk={raw:String(raw),from,gtin:r.caseGtin,ndc:r.caseNdc};scanNote(FIXWHERE[from],raw,'Code marked as a case (product code '+r.caseGtin+'). Asked whether it is one carton');
+    return say(from,'warn','This code is marked as a larger pack than a single carton. Nothing has been added yet. Answer the question below.')}
+  scanNote(FIXWHERE[from],raw,r.error);return say(from,'bad',r.error)}
+const caseCard=()=>{const x=ui.caseAsk;if(!x||!ITEM[x.ndc])return '';return `<div class="card" style="border-color:#e0b23c"><h2>Is this one carton or a case?</h2><p class="note"><b>${iname(x.ndc)}</b>, NDC <span class="mono">${fmtNdc(x.ndc)}</span>. The code on this box is marked the way a case usually is. Some makers mark their normal carton this way too. What are you holding?</p>
+   <div class="btns"><button class="pri" data-act="caseYes">One carton, the box a nurse would use: add it</button><button data-act="caseNo">A case with several cartons inside</button></div>
+   <p class="note" style="margin:10px 0 0">If you answer one carton, the app remembers it for this product on this computer and will not ask again.</p></div>`};
 const newItemCard=()=>`${ui.newItem?`<div class="card"><h2>Add this product to the item list</h2><p class="note">The scan gave NDC digits <span class="mono">${esc(ui.newItem.ndc10)}</span>, lot <span class="mono">${esc(ui.newItem.lot)}</span>, serial <span class="mono">${esc(ui.newItem.serial)}</span>. Type the NDC exactly as printed on the box, with the dashes, so the app knows how to write it in full.</p>
     <div class="row"><label>NDC as printed on the box<input id="niNdc" placeholder="0000-0000-00" style="width:170px" class="mono"></label><label>Product name and strength<input id="niName" placeholder="Name and strength" style="width:260px"></label>
     <label>What one carton holds<input id="niPack" placeholder="vial, 2 pens, kit" style="width:170px"></label><label>Units in a carton<input id="niUnits" type="number" min="1" value="1" style="width:110px"></label><label>Usual home<select id="niHome">${Object.keys(HOMETXT).map(k=>`<option value="${k}" ${k===(ui.mode==='pharmacy'?'pharmacy':'clinic')?'selected':''}>${HOMETXT[k]}</option>`).join('')}</select></label>
@@ -506,7 +518,7 @@ V.receive=()=>{
    <div class="scanbox" style="${sv(d)}"><div class="bar"><div class="grow">3. Scanning ${ui.stype==='Buy and bill'?'':ui.stype.toLowerCase()+' '}for ${s.name}</div><div class="small">${d==='OC'?'Stays on the Orange City shelf':m?'Manifest '+m.id:'A manifest opens with the first scan'}</div></div>
     <div class="scanrow"><input id="rcvScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="rcv">Add</button><button data-act="rcvDemo">Simulate a scan</button></div></div>
    ${msg('rcv')}
-   ${askCard()}${newItemCard()}${fixCard()}
+   ${askCard()}${newItemCard()}${fixCard()}${caseCard()}
    ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:${SITE[last.site].c}">${TICK}</div>
      <div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Carton ${pk.filter(p=>p.site===last.site).length} for ${siteName(last.site)}. ${last.site==='OC'?'On the Orange City shelf.':'Waiting for check in there.'}</div></div>
      ${canUndo?'<button data-act="undo">Undo</button>':''}</div>
@@ -596,7 +608,7 @@ V.rxin=()=>{
    <div class="scanbox" style="${PHARM}"><div class="bar"><div class="grow">Scanning into pharmacy stock</div><div class="small">${RX.po?'Order '+esc(RX.po):'No order number entered'}</div></div>
     <div class="scanrow"><input id="rxScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="rxRcv">Add</button><button data-act="rxDemo">Simulate a scan</button></div></div>
    ${msg('rx')}
-   ${askCard()}${newItemCard()}${fixCard()}
+   ${askCard()}${newItemCard()}${fixCard()}${caseCard()}
    ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:#334155">${TICK}</div>
      <div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Added to pharmacy stock. Carton ${today.length} today.</div></div><button data-act="rxUndo">Undo</button></div>
     <div class="facts"><div><span>NDC</span><b>${fmtNdc(last.ndc)}</b></div><div><span>Lot</span><b>${esc(last.lot)}</b></div><div><span>Expires</span><b>${fmtD(last.exp)}</b></div><div><span>Serial</span><b>${esc(last.serial)}</b></div><div><span>Manufacturer</span><b style="font-family:var(--sans)">${esc(ITEM[last.ndc].mfr)}</b></div><div><span>Received</span><b>${fmtDT(last.received)}</b></div></div></div>`
@@ -696,7 +708,7 @@ V.opening=()=>{
    <div class="scanbox" style="${sv(d)}"><div class="bar"><div class="grow">3. Counting at ${s.name}</div><div class="small">Goes straight into stock</div></div>
     <div class="scanrow"><input id="opScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton"><button class="pri" data-act="opAdd">Add</button></div></div>
    ${msg('op')}
-   ${newItemCard()}${fixCard()}
+   ${newItemCard()}${fixCard()}${caseCard()}
    ${last?`<div class="card"><div class="confhead"><div class="tick" style="background:${SITE[last.site].c}">${TICK}</div><div class="grow"><div class="pname">${iname(last.ndc)}</div><div class="sub">Counted at ${siteName(last.site)}. Carton ${here.length} for this clinic.</div></div><button data-act="opUndo">Undo</button></div>
     <div class="facts"><div><span>NDC</span><b>${fmtNdc(last.ndc)}</b></div><div><span>Lot</span><b>${esc(last.lot)}</b></div><div><span>Expires</span><b>${fmtD(last.exp)}</b></div><div><span>Serial</span><b>${last.noSerial?'None':esc(last.serial)}</b></div><div><span>Stock type</span><b style="font-family:var(--sans)">${typeChip(last)}</b></div>${last.tag?`<div><span>Tag</span><b>${esc(last.tag)}</b></div>`:''}</div></div>`:''}
    <div class="card"><h2>No square 2D code on it?</h2><p class="note">For a loose vial out of its carton, or a package with only a striped barcode. Read the lot and expiration off the label. These are recorded without a serial number.</p>
@@ -709,7 +721,7 @@ V.opening=()=>{
 function openStock(f){const it=ITEM[f.ndc],bb=ui.opType==='Buy and bill',p={id:'P'+(S.seq++),ndc:f.ndc,lot:f.lot,exp:f.exp,serial:f.serial,acct:bb?'OPEN':'WB',po:'Opening count',received:now(),checked:now(),site:ui.opSite,man:null,status:'In stock',units:it.units,source:ui.opType,opening:true};
   if(f.noSerial)p.noSerial=true;if(f.tag)p.tag=f.tag;S.packages.push(p);ui.opLast=p.id;return p}
 function openScan(raw){
-  const r=parseScan(raw);ui.fix=null;if(r.error){scanNote('Opening inventory',raw,r.error);return say('op','bad',r.error)}ui.newItem=null;
+  const r=parseScan(raw);ui.fix=null;ui.caseAsk=null;if(r.error)return scanErr(r,raw,'op');ui.newItem=null;
   if(r.unknown){ui.newItem={raw:String(raw),gtin:r.gtin,ndc10:r.gtin.slice(3,13),lot:r.lot,serial:r.serial,from:'op'};return say('op','warn','The scan read correctly, but this product is not on the item list yet (NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. Fill in the product below to add it and count this carton.')}
   if(!r.serial||!r.lot)return needFix(r,raw,'op');
   const dup=S.packages.find(p=>p.ndc===r.ndc&&p.serial===r.serial);if(dup)return say('op','warn','That carton is already in the system at '+siteName(dup.site)+' (same serial number). Nothing was added.');
@@ -907,7 +919,7 @@ function say(k,kind,text){ui.msg={[k]:[kind,text]}}
 
 // ---------- actions ----------
 function receive(raw,opt){
-  const r=parseScan(raw);ui.fix=null; if(r.error){scanNote('Check in',raw,r.error);return say('rcv','bad',r.error)}
+  const r=parseScan(raw);ui.fix=null;ui.caseAsk=null; if(r.error)return scanErr(r,raw,'rcv');
   ui.newItem=null;
   if(r.unknown){ui.newItem={raw:String(raw),gtin:r.gtin,ndc10:r.gtin.slice(3,13),lot:r.lot,serial:r.serial};return say('rcv','warn','The scan read correctly, but this product is not on the item list yet (NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. Fill in the product below to add it and check this carton in.')}
   if(!r.serial||!r.lot)return needFix(r,raw,'rcv');
@@ -931,7 +943,7 @@ function receive(raw,opt){
   if(w.length)say('rcv','warn','Added, but check: '+w.join(' '));
 }
 function rxReceive(raw,opt){
-  const r=parseScan(raw);ui.fix=null;if(r.error){scanNote('Pharmacy check in',raw,r.error);return say('rx','bad',r.error)}ui.newItem=null;
+  const r=parseScan(raw);ui.fix=null;ui.caseAsk=null;if(r.error)return scanErr(r,raw,'rx');ui.newItem=null;
   if(r.unknown){ui.newItem={raw:String(raw),gtin:r.gtin,ndc10:r.gtin.slice(3,13),lot:r.lot,serial:r.serial};return say('rx','warn','The scan read correctly, but this product is not on the item list yet (NDC digits '+r.gtin.slice(3,13)+'). Nothing was added. Fill in the product below to add it and check this carton in.')}
   if(!r.serial||!r.lot)return needFix(r,raw,'rx');
   if(RX.packages.some(p=>p.ndc===r.ndc&&p.serial===r.serial))return say('rx','warn','That carton is already in pharmacy stock (same serial number). Nothing was added.');
@@ -1055,6 +1067,10 @@ Object.assign(ACT,{
   mgCsvCopy(){if(!mgrOn())return;log('Stock list with costs copied','By '+ui.mgrName);say('mg',copyText(stockCsv(true))?'ok':'bad','Stock list with costs copied.')},
   itemCancel(){ui.newItem=null},
   fixCancel(){ui.fix=null;ui.msg={}},
+  caseNo(){const x=ui.caseAsk;ui.caseAsk=null;if(x)say(x.from,'bad','Nothing was added. Open the case and scan the square code on each carton inside.')},
+  caseYes(){const x=ui.caseAsk;if(!x)return;ui.caseAsk=null;ui.msg={};CARTONGTIN.add(x.gtin);try{localStorage.setItem(CGKEY,JSON.stringify([...CARTONGTIN]))}catch(e){}
+    const det=iname(x.ndc)+', NDC '+fmtNdc(x.ndc)+': product code '+x.gtin+' confirmed as a single carton';scanNote(FIXWHERE[x.from],x.raw,'Confirmed as one carton by the user (product code '+x.gtin+')');
+    if(x.from==='rx'){rxLog('Code confirmed as a carton',det);rxReceive(x.raw)}else{log('Code confirmed as a carton',det);if(x.from==='op')openScan(x.raw);else receive(x.raw)}},
   fixAdd(){const x=ui.fix;if(!x)return;const g=id=>String(document.getElementById(id).value||'').trim(),lot=g('fxLot'),ser=g('fxSer'),et=g('fxExp'),okv=v=>/^[A-Za-z0-9\-\/.]{1,20}$/.test(v);
     if(!okv(lot))return say(x.from,'bad','Type the lot exactly as printed on the box: letters and numbers only, no spaces, 20 characters at most.');
     if(!okv(ser))return say(x.from,'bad','Type the serial number (S/N) exactly as printed on the box: letters and numbers only, no spaces, 20 characters at most.');
@@ -1167,7 +1183,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=23;
+const BUILD=24;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
