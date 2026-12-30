@@ -114,6 +114,28 @@ pre.man{font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px
 .check{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .check li{display:flex;gap:10px;align-items:baseline}
 textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line2);border-radius:8px;padding:10px;width:min(640px,100%);min-height:150px}
+.navpick{display:none}
+@media (max-width:700px){
+  aside{padding:10px 12px;gap:8px}
+  .brand{display:flex;align-items:baseline;gap:10px}.brand b{font-size:17px}.brand span{font-size:12px}
+  .mode button{min-height:40px}
+  #nav,#navRx{display:none!important}
+  .navpick{display:flex;align-items:center;gap:8px;font-size:13px}.navpick select{flex:1}.navpick select{width:100%;min-height:46px;font-size:16px;font-weight:700}
+  .sidefoot{display:block;font-size:12px}.sidefoot>div:last-child{display:none}#resetBtn{display:none}
+  #siteLab{display:flex;align-items:center;gap:8px;font-size:13px}#siteLab select{flex:1;min-height:42px;font-size:16px}
+  main{padding:14px 12px 40px}
+  h1{font-size:24px}
+  input,select,textarea{font-size:16px}
+  button,.btn{min-height:46px}
+  input.scan{min-height:56px}
+  .scanrow{flex-wrap:wrap}.scanrow input.scan{flex:1 1 100%}.scanrow button{flex:1 1 auto}
+  .head{flex-direction:column;align-items:stretch}.head .grow{flex:0 0 auto}.head .btns{display:flex;flex-wrap:wrap}.head .btns>*{flex:1 1 auto;text-align:center}
+  .row{gap:10px}.row label{flex:1 1 100%}.row label input,.row label select{width:100%!important}
+  .pills{gap:8px}.pills .pill,.pills .seg{flex:1 1 auto}
+  .two{display:block}.two>*{margin-bottom:14px}
+  .tiles .tile{flex:1 1 42%;min-width:0}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
 @media print{aside,#upd,.btns,.scanbox,.cols,.strip,button,.noprint{display:none!important}main{padding:0}body,html{background:#fff}.card,.tile{border-color:#999}.sheet{border:0!important;padding:0!important}.sheet table{font-size:11px}.sheet th,.sheet td{padding:4px 6px;white-space:normal}}
 .sheet h2{font-size:22px}.sheet .facts b{white-space:normal}.sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:28px}.sign div{border-top:1px solid #14233b;padding-top:6px;font-size:13px;color:var(--ink2)}
 .cols{font-size:14px}
@@ -140,8 +162,9 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v30</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v31</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
+  <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
     <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#samples">Sample log</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#manage">Management</a><a href="#backup">Backup</a><a href="#log">Log</a>
@@ -1264,6 +1287,7 @@ function render(){
   const v=cur();if(v!=='manage'&&(ui.mgr||MK))costLock();if(!SHARED.includes(v))ui.mode=v.startsWith('rx')?'pharmacy':'clinic';try{localStorage.setItem('rxmt_mode',ui.mode)}catch(e){}
   const ph=ui.mode==='pharmacy';document.getElementById('nav').hidden=ph;document.getElementById('navRx').hidden=!ph;[['siteLab',!ph],['rxLab',ph]].forEach(([id,on])=>{const e=document.getElementById(id);if(e&&e.style)e.style.display=on?'':'none'});
   document.getElementById('modeClinic').className=ph?'':'on';document.getElementById('modePharm').className=ph?'on':'';document.getElementById('modeClinic').setAttribute('aria-pressed',!ph);document.getElementById('modePharm').setAttribute('aria-pressed',ph);
+  {const np=document.getElementById('navPick'),src=document.getElementById(ph?'navRx':'nav');if(np&&src&&src.querySelectorAll){const want=ph?'rx':'cl';if(np.dataset.for!==want){np.dataset.for=want;np.innerHTML=[...src.querySelectorAll('a')].map(a=>'<option value="'+a.getAttribute('href').slice(1)+'">'+a.textContent+'</option>').join('')}np.value=v}}
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
   document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',manage:'Management',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
@@ -1300,7 +1324,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=30;
+const BUILD=31;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
@@ -1309,6 +1333,7 @@ document.getElementById('siteSel').innerHTML=SITES.map(s=>`<option value="${s.id
 document.getElementById('siteSel').addEventListener('change',e=>{ui.site=e.target.value;render()});
 document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirmReset){ui.confirmReset=true;render();setTimeout(()=>{ui.confirmReset=false;render()},4000);return}ui.confirmReset=false;ui.ask=null;if(ui.mode==='pharmacy'){RX=rxSeed();ui.rxLast=null;ui.msg={};rxSave();render();return}S=empty();ui.opLast=null;ui.tag='';ui.homeAns={};ui.msg={};ui.manifest=null;ui.scanned={};ui.last=null;ui.sumOpen=null;ui.stype='Buy and bill';ui.newItem=null;dropCustom();save();render()});
 addEventListener('hashchange',()=>{const keep=ui.msg.man&&cur()==='manifests'?ui.msg:{};ui.msg=keep;render()});
+document.getElementById('navPick').addEventListener('change',e=>{if(e.target.value)location.hash=e.target.value});
 document.getElementById('modeClinic').addEventListener('click',()=>{ui.mode='clinic';ui.msg={};if(location.hash==='#overview')render();else location.hash='overview'});
 document.getElementById('modePharm').addEventListener('click',()=>{ui.mode='pharmacy';ui.msg={};if(location.hash==='#rxin')render();else location.hash='rxin'});
 function start(d){CS=csLoad()||csEmpty();try{const o=JSON.parse(localStorage.getItem('rxmt_cost_v1'));if(o&&o.po&&o.ndc&&(Object.keys(o.po).length||Object.keys(o.ndc).length)&&!CS.users.length)ui.legacy={po:o.po,ndc:o.ndc}}catch(e){}RX=rxLoad()||rxSeed();try{ui.mode=localStorage.getItem('rxmt_mode')==='pharmacy'?'pharmacy':'clinic'}catch(e){}S=(d&&d.S&&d.S.pos&&d.S)||load()||empty();preload();save();(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
