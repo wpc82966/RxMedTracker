@@ -140,7 +140,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v20</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v21</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
@@ -262,12 +262,25 @@ function parseScan(raw){
       else break;
     }
   }
-  // No separator arrived (some scanners do not send it). Work out the fields only when there is exactly one way to read them.
-  if(!/\(\d{2}\)/.test(s)&&!s.includes('\x1d')){
-    if(out['21']&&!out['10']){const v=out['21'],c=[];for(let k=1;k<v.length-10;k++){if(v.substr(k,2)==='17'){const d=v.substr(k+2,6),mm=+d.slice(2,4),dd=+d.slice(4,6);if(/^\d{6}$/.test(d)&&mm>=1&&mm<=12&&dd<=31&&v.substr(k+8,2)==='10')c.push(k)}}
-      if(c.length===1){const k=c[0];out['17']=v.substr(k+2,6);out['10']=v.slice(k+10);out['21']=v.slice(0,k);out.guess=1}}
-    else if(out['10']&&!out['21']){const v=out['10'],c=[];for(let k=1;k<v.length-2;k++)if(v.substr(k,2)==='21')c.push(k);
-      if(c.length===1){out['21']=v.slice(c[0]+2);out['10']=v.slice(0,c[0]);out.guess=1}}
+  // No separator arrived (some scanners do not send it). Try every way the rest of the code can be split into serial (21), lot (10) and
+  // expiration (17), in any order. Use the answer only when one reading is left; a lot already on record for this product breaks a tie.
+  if(!/\(\d{2}\)/.test(s)&&!s.includes('\x1d')&&out['01']&&(!out['10']||!out['21'])){
+    const rest=s.slice(s.indexOf(out['01'])+14),found=[];
+    const okDate=d=>/^\d{6}$/.test(d)&&+d.slice(2,4)>=1&&+d.slice(2,4)<=12&&+d.slice(4,6)<=31;
+    (function walk(pos,got){
+      if(found.length>40)return;
+      if(pos===rest.length){if(got['10']&&got['21'])found.push(got);return}
+      const ai=rest.substr(pos,2);if(got[ai])return;
+      if(ai==='17'){const d=rest.substr(pos+2,6);if(okDate(d))walk(pos+8,Object.assign({},got,{'17':d}));return}
+      if(ai==='10'||ai==='21')for(let e=pos+3;e<=Math.min(rest.length,pos+22);e++){const v=rest.slice(pos+2,e);if(!/^[A-Za-z0-9\-\/.]+$/.test(v))break;walk(e,Object.assign({},got,{[ai]:v}))}
+    })(0,{});
+    let pool=found.filter(f=>f['17']);if(!pool.length)pool=found;
+    if(pool.length>1){const nd=NDC10[out['01'].slice(3,13)],lots=new Set();
+      try{if(typeof S!=='undefined'&&S)S.packages.forEach(p=>{if(p.ndc===nd)lots.add(p.lot)})}catch(e){}
+      try{if(typeof RX!=='undefined'&&RX)RX.packages.forEach(p=>{if(p.ndc===nd)lots.add(p.lot)})}catch(e){}
+      const k=pool.filter(f=>lots.has(f['10']));if(k.length===1)pool=k}
+    if(pool.length===1){const f=pool[0];out['10']=f['10'];out['21']=f['21'];if(f['17'])out['17']=f['17'];out.guess=1}
+    else if(pool.length>1&&/^\d{14}$/.test(out['01'])&&out['01'][0]==='0')return {error:'The scanner did not send the separators between the fields, and this code can be read more than one way, so nothing was added. Scan another carton of the same lot first, then scan this one again. If it still will not read, set the carton aside and tell Bill.'};
   }
   if(out['00']&&!out['01'])return {error:'That is a shipping label for a tote or pallet, not a drug carton. Open it and scan the square 2D code on each carton inside.'};
   if(!out['01']||!/^\d{14}$/.test(out['01']))return {error:'No 14 digit product code found in the scan. Scan the square 2D barcode on the carton.'};
@@ -1070,7 +1083,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=20;
+const BUILD=21;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
