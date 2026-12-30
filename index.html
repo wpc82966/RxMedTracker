@@ -139,7 +139,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v15</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v16</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
@@ -216,6 +216,8 @@ const TAGGED=['White bag','Patient supplied','Manufacturer supplied'];
 const tagOk=t=>/^[A-Za-z]{0,2}-?\d{1,8}$/.test(t);
 const TAGMSG='The tag must be a plain number such as T-0142. Never a name, initials, a birth date or a chart number. Nothing was added.';
 const sn=s=>s?siteName(s):'the whole order';
+// Clinic products on the 12/31/26 count sheet that were not on the Distributor Master list. Billing units to be checked.
+[['13533080020','5 g vial 50 mL',10],['13533080071','10 g vial 100 mL',20],['13533080024','20 g vial 200 mL',40],['13533080040','40 g vial 400 mL',80]].forEach(a=>{const i={ndc:a[0],product:'Gamunex-C',pack:a[1],mg:0,hcpcs:'J1561',bu:a[2],units:1,home:'clinic',mfr:'Grifols'};ITEMS.push(i);ITEM[i.ndc]=i});
 const HOMETXT={clinic:'Clinic buy and bill',pharmacy:'Pharmacy',either:'Either, always asks'};
 // A product added during testing, from a scan the item list did not know.
 function addItem(i){if(ITEM[i.ndc])return;i.custom=true;i.home=i.home||'clinic';i.mfr=MFR[i.ndc.slice(0,5)]||'Not on file';i.units=i.units||1;ITEMS.push(i);ITEM[i.ndc]=i;
@@ -287,7 +289,7 @@ const mixText=m=>Object.keys(m.mix).sort((a,b)=>b-a).map(mg=>m.mix[mg]+' x '+(mg
 
 
 // ---------- state ----------
-let S, ui={site:'OC',dest:'WG',msg:{},countSite:'LM',scanned:{},manifest:null,stockSite:'',stockProd:'',stockStatus:'In stock',recallLot:'',stockType:'',stype:'Buy and bill',tag:'',opSite:'OC',opType:'Buy and bill',opLast:null,orText:'',mgr:false,mgrAt:0,costArm:false,orOpen:null,bkArm:false,mode:'clinic',ask:null,homeAns:{},rxLast:null,rxProd:'',rxLot:'',confirmReset:false,last:null,poOpen:false,sumOpen:null};
+let S, ui={site:'OC',dest:'WG',msg:{},countSite:'LM',scanned:{},manifest:null,stockSite:'',stockProd:'',stockStatus:'In stock',recallLot:'',stockType:'',stype:'Buy and bill',tag:'',opSite:'OC',opType:'Buy and bill',opLast:null,orText:'',mgr:false,mgrAt:0,mgrName:'',costArm:false,legacy:null,orOpen:null,bkArm:false,mode:'clinic',ask:null,homeAns:{},rxLast:null,rxProd:'',rxLot:'',confirmReset:false,last:null,poOpen:false,sumOpen:null};
 const KEY='rxmt_clinic_v9';
 const empty=()=>({packages:[],cur:'',pos:[],manifests:[],lines:[],orderedAt:null,counts:[],log:[],seq:1000,custom:[]});
 // Practice data, loaded only when someone asks for it on the Overview screen. Lots, serials and counts are made up.
@@ -341,17 +343,43 @@ function rxLoad(){try{const j=JSON.parse(localStorage.getItem(RXKEY));if(j&&j.pa
 function rxSave(){try{localStorage.setItem(RXKEY,JSON.stringify(RX))}catch(e){}}
 function rxLog(act,det){RX.log.unshift({t:now(),act,det})}
 const PHARM='--c:#334155;--t:#eef1f6;--d:#1e293b';
-// ---------- cost: kept apart from stock, shown only after the management password ----------
-// Costs never go in the page itself. They are typed or pasted on this computer and saved in their own store.
-const COSTKEY='rxmt_cost_v1';let COST;
-const costEmpty=()=>({pw:null,po:{},ndc:{}});
-function costLoad(){try{const j=JSON.parse(localStorage.getItem(COSTKEY));if(j&&j.po&&j.ndc)return j}catch(e){}return null}
-function costSave(){try{localStorage.setItem(COSTKEY,JSON.stringify(COST))}catch(e){}}
-function hashPw(pw,salt){const data=new TextEncoder().encode(salt+'|'+pw);return crypto.subtle.digest('SHA-256',data).then(b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''))}
-const newSalt=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')};
+// ---------- cost: encrypted, readable only after a named manager signs in ----------
+// Costs never go in the page itself. They are entered on this computer and saved encrypted in their own store.
+// CS is what is saved (encrypted). COST is the readable copy, held in memory only while a manager is signed in. MK is the data key.
+const COSTKEY='rxmt_cost_v2';let CS,COST={po:{},ndc:{}},MK=null;
+const csEmpty=()=>({users:[],pub:null,priv:null,data:null,inbox:[]});
+function csLoad(){try{const j=JSON.parse(localStorage.getItem(COSTKEY));if(j&&Array.isArray(j.users)&&Array.isArray(j.inbox))return j}catch(e){}return null}
+function csSave(){try{localStorage.setItem(COSTKEY,JSON.stringify(CS))}catch(e){}}
+const b64=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const TE=new TextEncoder(),TD=new TextDecoder();
+async function kdf(pw,salt){const base=await crypto.subtle.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(salt),iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(key,bytes){const iv=crypto.getRandomValues(new Uint8Array(12));return {iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes))}}
+async function dec(key,o){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct)))}
+async function wrapFor(name,pw){const salt=b64(crypto.getRandomValues(new Uint8Array(16))),k=await kdf(pw,salt),raw=await crypto.subtle.exportKey('raw',MK);return {name,salt,wrap:await enc(k,raw)}}
+async function costPersist(){CS.data=await enc(MK,TE.encode(JSON.stringify(COST)));csSave()}
+async function costSetup(name,pw,legacy){MK=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+  const kp=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+  CS.pub=await crypto.subtle.exportKey('jwk',kp.publicKey);CS.priv=await enc(MK,new Uint8Array(await crypto.subtle.exportKey('pkcs8',kp.privateKey)));CS.users=[await wrapFor(name,pw)];COST=legacy||{po:{},ndc:{}};await costPersist()}
+async function costUnlock(name,pw){const u=CS.users.find(x=>x.name.toLowerCase()===String(name).toLowerCase());if(!u)return false;
+  try{const k=await kdf(pw,u.salt),raw=await dec(k,u.wrap);MK=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);COST=JSON.parse(TD.decode(await dec(MK,CS.data)));
+    if(CS.inbox.length){const pk=await crypto.subtle.importKey('pkcs8',await dec(MK,CS.priv),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
+      for(const m of CS.inbox){try{const j=JSON.parse(TD.decode(await crypto.subtle.decrypt({name:'RSA-OAEP'},pk,unb64(m))));if(j.po)COST.po[j.po+'|'+j.ndc]=j.cost;COST.ndc[j.ndc]=j.cost}catch(e){}}CS.inbox=[];await costPersist()}
+    return u.name}catch(e){MK=null;COST={po:{},ndc:{}};return false}}
+function costLock(){MK=null;COST={po:{},ndc:{}};ui.mgr=false;ui.mgrName=''}
+// Staff can put costs in without being able to read them back: they are sealed for the managers and opened at the next sign in.
+async function costDrop(items){if(!items.length)return 'none';
+  if(MK){items.forEach(j=>{if(j.po)COST.po[j.po+'|'+j.ndc]=j.cost;COST.ndc[j.ndc]=j.cost});await costPersist();return 'saved'}
+  if(!CS.pub)return 'nosetup';const pub=await crypto.subtle.importKey('jwk',CS.pub,{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+  for(const j of items)CS.inbox.push(b64(await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,TE.encode(JSON.stringify(j)))));csSave();return 'sealed'}
+const pwOk=p=>p.length>=10&&/[A-Za-z]/.test(p)&&/[^A-Za-z]/.test(p);
+const PWRULE='Use 10 characters or more, with letters and at least one number or symbol. A phrase of a few words works well. A number on its own is too easy to work out.';
+const nameOk=s=>/^[A-Za-z][A-Za-z .'-]{1,29}$/.test(s);
 const money=v=>v==null?'':'$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // cost of one carton: the cost on its own order if there is one, else the latest cost on file for that NDC. Only stock the clinic owns has a value.
 const costOf=p=>{if(!isBB(p))return null;const c=COST.po[p.po+'|'+p.ndc]??COST.ndc[p.ndc];if(c==null)return null;const U=ITEM[p.ndc]?ITEM[p.ndc].units:1;return c*(p.units&&p.units<U?p.units/U:1)};
+function parseCostText(text){const out=[],bad=[];String(text||'').split(/\r?\n/).forEach(raw=>{const t=raw.trim();if(!t)return;const m=/(\d{4,5})-(\d{3,4})-(\d{1,2})/.exec(t)||/\b(\d{5})(\d{4})(\d{2})\b/.exec(t);if(!m)return bad.push(t);
+    const ndc=m[1].padStart(5,'0')+m[2].padStart(4,'0')+m[3].padStart(2,'0'),c=/\$?\s*([\d,]+(?:\.\d{1,4})?)\s*$/.exec(t.replace(m[0],' ').trim());if(!c||!ITEM[ndc])return bad.push(t);const v=+c[1].replace(/,/g,'');if(!(v>=0))return bad.push(t);out.push({ndc,cost:v})});return {out,bad}}
 // ---------- the order being checked in ----------
 const curPo=()=>{let o=S.pos.find(x=>x.id===S.cur)||S.pos[0];if(!o){o={id:'No order entered',acct:'CEN1',contract:'',placed:now(),finished:null,shorts:[],lines:[]};S.pos.push(o)}if(S.cur!==o.id)S.cur=o.id;return o};
 const unsplit=o=>o.lines.some(l=>!l.site);
@@ -560,7 +588,7 @@ function parseOrderText(text){const lines=[],bad=[];String(text||'').split(/\r?\
   return {lines,bad}}
 V.orders=()=>{
   return `<div class="head"><div class="grow"><h1>Orders</h1><p class="sub">Enter what the distributor confirmed, so check in can show what is missing as the cartons are scanned.</p></div></div>
-  <div class="card"><h2>Enter an order</h2><p class="note">One line for each product: the NDC, a comma, then the number of cartons. Copy it from the distributor's order screen. Add a clinic name at the end of a line only if the order is already split by clinic. To record cost, add the cost of one carton as a third item, with the cents, for example 12345-6789-01, 5, 100.00. Costs are saved apart from stock and can only be seen on the Management screen, after the management password.</p>
+  <div class="card"><h2>Enter an order</h2><p class="note">One line for each product: the NDC, a comma, then the number of cartons. Copy it from the distributor's order screen. Add a clinic name at the end of a line only if the order is already split by clinic. To record cost, add the cost of one carton as a third item, with the cents, for example 12345-6789-01, 5, 100.00. Costs are saved encrypted, apart from stock, and can only be seen on the Management screen after a manager signs in.</p>
    <div class="row"><label>Purchase order number<input id="orPo" placeholder="From the order screen" style="width:220px"></label>
     <label>Received from<select id="orAcct">${BUYACCTS.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
     <label>Contract<select id="orCon">${CONTRACTS.map(c=>`<option>${c}</option>`).join('')}</select></label></div>
@@ -620,7 +648,7 @@ V.samples=()=>{const list=S.packages.filter(p=>p.source==='Sample').sort((a,b)=>
 
 // ---------- backup ----------
 const canDL=()=>location.protocol==='file:'||/github\.io$/.test(location.hostname||'');
-const backupText=withCost=>JSON.stringify(Object.assign({app:'Rx Meds Tracker',made:now(),clinic:S,pharmacy:RX},withCost?{cost:COST}:{}));
+const backupText=()=>JSON.stringify({app:'Rx Meds Tracker',made:now(),clinic:S,pharmacy:RX,cost:CS});
 function stockCsv(withCost){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',rows=[['Product','Package','Manufacturer','NDC','Lot','Expires','Serial','Clinic','Status','Stock type','Tag','Received','Checked in at clinic','Purchase order','Received from','Manifest'].concat(withCost?['Cost of this carton']:[])];
   S.packages.forEach(p=>{const i=ITEM[p.ndc]||{product:'Not on item list',pack:'',mfr:''};rows.push([i.product,i.pack,i.mfr,fmtNdc(p.ndc),p.lot,fmtD(p.exp),p.noSerial?'':p.serial,siteName(p.site),p.status,p.source,p.tag||'',fmtDT(p.received),p.checked?fmtDT(p.checked):'',p.po,acctName(p.acct),p.man||''].concat(withCost?[costOf(p)==null?'':costOf(p).toFixed(2)]:[]))});
   return rows.map(r=>r.map(q).join(',')).join('\r\n')}
@@ -628,33 +656,37 @@ function giveFile(name,text,type){try{const a=document.createElement('a');a.href
 function copyText(text){try{navigator.clipboard.writeText(text);return true}catch(e){return false}}
 V.backup=()=>`<div class="head"><div class="grow"><h1>Backup</h1><p class="sub">This test build saves everything in this browser on this computer. It is not on a server. Clearing the browser's data, or using another computer, starts empty.</p></div></div>
   <div class="tiles"><div class="tile"><b>${S.packages.length}</b><span>clinic cartons on record</span></div><div class="tile"><b>${RX.packages.length}</b><span>pharmacy cartons on record</span></div><div class="tile"><b>${S.pos.filter(o=>o.lines.length).length}</b><span>orders on file</span></div></div>
-  <div class="card"><h2>Keep a copy</h2><p class="note">Take a backup at the end of each check in. The backup holds both the clinic and the pharmacy records. It holds no costs. A backup with costs is on the Management screen.</p>
+  <div class="card"><h2>Keep a copy</h2><p class="note">Take a backup at the end of each check in. The backup holds both the clinic and the pharmacy records. Costs are in the backup too, but encrypted: they can only be read by a manager signing in.</p>
    <div class="btns">${canDL()?'<button class="pri" data-act="bkFile">Save backup file</button><button data-act="bkCsv">Save stock list for Excel</button>':''}<button ${canDL()?'':'class="pri"'} data-act="bkCopy">Copy backup to clipboard</button><button data-act="bkCsvCopy">Copy stock list to clipboard</button></div>${msg('bk')}</div>
   <div class="card"><h2>Restore from a backup</h2><p class="note">Paste the contents of a backup here. This replaces everything now in the app on this computer, clinic and pharmacy.</p>
    <label>Backup text<textarea id="bkText" spellcheck="false"></textarea></label><div class="btns" style="margin-top:10px"><button data-act="bkRestore">${ui.bkArm?'Click again to replace everything':'Restore from this backup'}</button></div>${msg('bkr')}</div>`;
 // ---------- management: costs and inventory value ----------
-const mgrOn=()=>ui.mgr&&now()-ui.mgrAt<20*60e3;
+const mgrOn=()=>!!(ui.mgr&&MK&&now()-ui.mgrAt<20*60e3);
 V.manage=()=>{
-  if(!COST.pw)return `<div class="head"><div class="grow"><h1>Management</h1><p class="sub">Costs and inventory value. Set a management password to open this screen.</p></div></div>
-   <div class="card"><h2>Set the management password</h2><p class="note">Give this only to finance and managers. It is not stored in readable form, and there is no way to recover it. If it is lost, the costs on this computer have to be erased and entered again.</p>
-   <div class="row"><label>New password, 8 characters or more<input id="mgPw1" type="password" autocomplete="new-password" style="width:240px"></label><label>Type it again<input id="mgPw2" type="password" autocomplete="new-password" style="width:240px"></label><button class="pri" data-act="mgSet">Set password</button></div>${msg('mg')}</div>`;
-  if(!mgrOn())return `<div class="head"><div class="grow"><h1>Management</h1><p class="sub">Costs and inventory value are hidden until the management password is entered.</p></div></div>
-   <div class="card"><div class="row"><label>Management password<input id="mgPw" type="password" autocomplete="current-password" style="width:260px"></label><button class="pri" data-act="mgUnlock">Unlock</button></div>${msg('mg')}
-   <p class="note" style="margin-top:14px">Forgot it? <button class="sm" data-act="mgWipe">${ui.costArm?'Click again to erase all costs and the password':'Erase all costs and the password'}</button></p></div>`;
+  if(!CS.users.length)return `<div class="head"><div class="grow"><h1>Management</h1><p class="sub">Costs and inventory value. The first manager sets up a sign in here. More managers can be added afterward, each with their own password.</p></div></div>
+   <div class="card"><h2>Set up the first manager</h2><p class="note">${PWRULE} Costs are encrypted with it. There is no way to recover a lost password: if every manager loses theirs, the costs on this computer have to be erased and entered again.${ui.legacy?' The costs already entered on this computer will be kept and encrypted.':''}</p>
+   <div class="row"><label>Your name<input id="mgName" autocomplete="off" style="width:200px"></label><label>Password<input id="mgPw1" type="password" autocomplete="new-password" style="width:230px"></label><label>Type it again<input id="mgPw2" type="password" autocomplete="new-password" style="width:230px"></label><button class="pri" data-act="mgSetup">Set up</button></div>${msg('mg')}</div>`;
+  if(!mgrOn())return `<div class="head"><div class="grow"><h1>Management</h1><p class="sub">Costs and inventory value are encrypted and hidden until a manager signs in.</p></div></div>
+   <div class="card"><div class="row"><label>Who is signing in<select id="mgWho">${CS.users.map(u=>`<option>${esc(u.name)}</option>`).join('')}</select></label><label>Password<input id="mgPw" type="password" autocomplete="current-password" style="width:260px"></label><button class="pri" data-act="mgUnlock">Sign in</button></div>${msg('mg')}
+   ${CS.inbox.length?`<p class="note" style="margin-top:14px">${CS.inbox.length} costs entered by staff are sealed and waiting. They are added when a manager signs in.</p>`:''}
+   <p class="note" style="margin-top:14px">Every manager lost their password? <button class="sm" data-act="mgWipe">${ui.costArm?'Click again to erase all costs and sign ins':'Erase all costs and sign ins'}</button></p></div>`;
   const st=S.packages.filter(p=>(p.status==='In stock'||p.status==='Awaiting check in')&&isBB(p)),val=l=>l.reduce((a,p)=>a+(costOf(p)||0),0),noCost=st.filter(p=>costOf(p)==null);
   const ndcs=[...new Set(st.map(p=>p.ndc))].sort((a,b)=>(ITEM[a].product+ITEM[a].pack).localeCompare(ITEM[b].product+ITEM[b].pack));
   const allN=[...new Set([...Object.keys(COST.ndc),...ndcs])].filter(x=>ITEM[x]).sort((a,b)=>(ITEM[a].product+ITEM[a].pack).localeCompare(ITEM[b].product+ITEM[b].pack));
-  return `<div class="head"><div class="grow"><h1>Management</h1><p class="sub">Unlocked. Costs show on this screen only. It locks again after 20 minutes, or when the page is closed.</p></div><div class="btns">${canDL()?'<button data-act="mgPrint">Print this report</button>':''}<button class="pri" data-act="mgLock">Lock now</button></div></div>
+  return `<div class="head"><div class="grow"><h1>Management</h1><p class="sub">Signed in as ${esc(ui.mgrName)}. Costs show on this screen only. It locks after 20 minutes, when you leave this screen, or when the page is closed.</p></div><div class="btns">${canDL()?'<button data-act="mgPrint">Print this report</button>':''}<button class="pri" data-act="mgLock">Lock now</button></div></div>
   ${msg('mg')}
   <div class="tiles"><div class="tile"><b>${money(val(st))}</b><span>value of stock the clinic owns, at cost</span></div><div class="tile"><b>${st.length}</b><span>owned cartons in stock or on the way to a clinic</span></div><div class="tile ${noCost.length?'warn':''}"><b>${noCost.length}</b><span>owned cartons with no cost on file, counted as zero</span></div></div>
   <div class="card"><h2>Inventory value by clinic</h2><div class="tw"><table><tr><th>Clinic</th><th class="n">Owned cartons</th><th class="n">Value at cost</th><th class="n">No cost on file</th></tr>${SITES.map(s=>{const l=st.filter(p=>p.site===s.id);return `<tr><td>${siteChip(s.id)}</td><td class="n">${l.length}</td><td class="n">${money(val(l))}</td><td class="n">${l.filter(p=>costOf(p)==null).length||''}</td></tr>`}).join('')}<tr><td><b>All clinics</b></td><td class="n"><b>${st.length}</b></td><td class="n"><b>${money(val(st))}</b></td><td class="n">${noCost.length||''}</td></tr></table></div></div>
   <div class="card"><h2>Inventory value by product</h2><div class="tw"><table><tr><th>Product</th><th>NDC</th><th class="n">Owned cartons</th><th class="n">Latest cost per carton</th><th class="n">Value at cost</th></tr>${ndcs.map(x=>{const l=st.filter(p=>p.ndc===x);return `<tr><td>${iname(x)}</td><td class="mono">${fmtNdc(x)}</td><td class="n">${l.length}</td><td class="n">${money(COST.ndc[x])}</td><td class="n">${money(val(l))}</td></tr>`}).join('')||'<tr><td colspan="5">No owned stock on record.</td></tr>'}</table></div></div>
   <div class="card"><h2>Orders at cost</h2><div class="tw"><table><tr><th>Purchase order</th><th>Received from</th><th class="n">Ordered</th><th class="n">Ordered at cost</th><th class="n">Scanned in</th><th class="n">Scanned in at cost</th><th class="n">Lines with no cost</th></tr>${S.pos.filter(o=>o.lines.length).map(o=>{const c=l=>COST.po[o.id+'|'+l.ndc],pk=poPk(o);return `<tr><td class="mono">${esc(o.id)}</td><td>${esc(acctName(o.acct))}</td><td class="n">${o.lines.reduce((a,l)=>a+l.qty,0)}</td><td class="n">${money(o.lines.reduce((a,l)=>a+l.qty*(c(l)||0),0))}</td><td class="n">${pk.length}</td><td class="n">${money(pk.reduce((a,p)=>a+(COST.po[o.id+'|'+p.ndc]||0),0))}</td><td class="n">${o.lines.filter(l=>c(l)==null).length||''}</td></tr>`}).join('')||'<tr><td colspan="7">No orders on file.</td></tr>'}</table></div></div>
-  <div class="card"><h2>Cost per carton</h2><p class="note">The latest cost on file for each product. It is used for stock that did not come in on an order with costs, such as the opening count. Change a cost and click Save costs.</p>
+  <div class="card"><h2>Cost per carton</h2><p class="note">The latest cost on file for each product. It is used for stock that did not come in on an order with costs, such as the opening count. Change a cost and click Save costs, or paste a list below.</p>
    <div class="tw"><table><tr><th>Product</th><th>NDC</th><th>Cost of one carton</th></tr>${allN.map(x=>`<tr><td>${iname(x)}</td><td class="mono">${fmtNdc(x)}</td><td><input data-cost="${x}" inputmode="decimal" style="width:130px;min-height:36px" value="${COST.ndc[x]==null?'':COST.ndc[x].toFixed(2)}"></td></tr>`).join('')||'<tr><td colspan="3">No products with stock or cost yet.</td></tr>'}</table></div>
-   <div class="btns" style="margin-top:10px"><button class="pri" data-act="mgCosts">Save costs</button></div></div>
-  <div class="card"><h2>Files with costs</h2><p class="note">These include cost. Keep them in a finance folder.</p><div class="btns">${canDL()?'<button data-act="mgCsv">Save stock list with costs for Excel</button><button data-act="mgBk">Save backup with costs</button>':'<button data-act="mgCsvCopy">Copy stock list with costs</button><button data-act="mgBkCopy">Copy backup with costs</button>'}</div></div>
-  <div class="card"><h2>Change the password</h2><div class="row"><label>New password, 8 characters or more<input id="mgPw1" type="password" autocomplete="new-password" style="width:240px"></label><label>Type it again<input id="mgPw2" type="password" autocomplete="new-password" style="width:240px"></label><button data-act="mgSet">Change password</button></div></div>`};
+   <div class="btns" style="margin-top:10px"><button class="pri" data-act="mgCosts">Save costs</button></div>
+   <div style="margin-top:16px"><label>Paste a cost list: one line for each product, the NDC, a comma, then the cost of one carton<textarea id="mgPaste" placeholder="12345-6789-01, 100.00" spellcheck="false" style="min-height:110px"></textarea></label><div class="btns" style="margin-top:10px"><button data-act="mgPaste">Load this cost list</button></div></div></div>
+  <div class="card"><h2>Stock list with costs</h2><p class="note">This file includes cost. Keep it in a finance folder.</p><div class="btns">${canDL()?'<button data-act="mgCsv">Save stock list with costs for Excel</button>':'<button data-act="mgCsvCopy">Copy stock list with costs</button>'}</div></div>
+  <div class="card"><h2>Managers who can sign in</h2><div class="tw"><table><tr><th>Name</th><th></th></tr>${CS.users.map(u=>`<tr><td>${esc(u.name)}${u.name===ui.mgrName?' <span class="chip info">Signed in</span>':''}</td><td>${u.name!==ui.mgrName&&CS.users.length>1?`<button class="sm" data-act="mgDrop" data-name="${esc(u.name)}">Remove</button>`:''}</td></tr>`).join('')}</table></div>
+   <p class="note" style="margin-top:12px">To add a manager, have that person type their own name and password here. ${PWRULE}</p>
+   <div class="row"><label>Name<input id="mgName" autocomplete="off" style="width:200px"></label><label>Password<input id="mgPw1" type="password" autocomplete="new-password" style="width:230px"></label><label>Type it again<input id="mgPw2" type="password" autocomplete="new-password" style="width:230px"></label><button data-act="mgAdd">Add manager</button></div></div>`};
 
 V.stock=()=>{
   let list=S.packages.filter(p=>(!ui.stockSite||p.site===ui.stockSite)&&(!ui.stockProd||ITEM[p.ndc].product===ui.stockProd)&&(!ui.stockStatus||p.status===ui.stockStatus)&&(!ui.stockType||p.source===ui.stockType));
@@ -833,8 +865,9 @@ Object.assign(ACT,{
   orSave(){const g=id=>document.getElementById(id).value,id=g('orPo').trim(),text=g('orLines');ui.orText=text;
     if(!id)return say('or','bad','Enter the purchase order number.');if(S.pos.some(o=>o.id===id))return say('or','bad','Purchase order '+id+' is already on file.');
     const r=parseOrderText(text);if(r.bad.length)return say('or','bad','Nothing was saved. These lines could not be read: '+r.bad.join('; '));if(!r.lines.length)return say('or','bad','Enter at least one line: the NDC, a comma, then the number of cartons.');
-    S.pos=S.pos.filter(o=>!(o.id==='No order entered'&&!poAll(o).length));let nc=0;r.lines.forEach(l=>{if(l.cost!=null){COST.po[id+'|'+l.ndc]=l.cost;COST.ndc[l.ndc]=l.cost;nc++}delete l.cost});costSave();S.pos.unshift({id,acct:g('orAcct'),contract:g('orCon'),placed:now(),finished:null,shorts:[],lines:r.lines});S.cur=id;ui.orText='';ui.orOpen=id;ui.last=null;
-    const q=r.lines.reduce((a,l)=>a+l.qty,0);log('Order entered','Order '+id+' from '+acctName(g('orAcct'))+': '+r.lines.length+' lines, '+q+' cartons');say('or','ok','Order '+id+' saved: '+new Set(r.lines.map(l=>l.ndc)).size+' products, '+q+' cartons'+(nc?', with cost on '+nc+' lines':', no costs entered')+'. It is now the order being checked in.')},
+    S.pos=S.pos.filter(o=>!(o.id==='No order entered'&&!poAll(o).length));const ci=[];r.lines.forEach(l=>{if(l.cost!=null)ci.push({po:id,ndc:l.ndc,cost:l.cost});delete l.cost});const nc=ci.length;S.pos.unshift({id,acct:g('orAcct'),contract:g('orCon'),placed:now(),finished:null,shorts:[],lines:r.lines});S.cur=id;ui.orText='';ui.orOpen=id;ui.last=null;
+    const q=r.lines.reduce((a,l)=>a+l.qty,0);log('Order entered','Order '+id+' from '+acctName(g('orAcct'))+': '+r.lines.length+' lines, '+q+' cartons');say('or','ok','Order '+id+' saved: '+new Set(r.lines.map(l=>l.ndc)).size+' products, '+q+' cartons. It is now the order being checked in.'+(nc?'':' No costs were entered.'));const okMsg=ui.msg.or[1];
+    return costDrop(ci).then(res=>{if(res==='nosetup')say('or','warn',okMsg+' The costs were NOT saved, because no manager has set up a sign in yet. Set one up on the Management screen, then paste the costs there.');else if(res==='sealed')say('or','ok',okMsg+' Costs on '+nc+' lines were sealed for the managers and cannot be read back here.');else if(res==='saved')say('or','ok',okMsg+' Costs on '+nc+' lines were saved.');render()})},
   orShow(el){ui.orOpen=ui.orOpen===el.dataset.id?null:el.dataset.id},
   orUse(el){S.cur=el.dataset.id;ui.last=null;say('or','ok','Now checking in order '+el.dataset.id+'.')},
   orDel(el){const o=S.pos.find(x=>x.id===el.dataset.id);if(!o||poAll(o).length)return say('or','bad','That order has cartons scanned against it and cannot be deleted.');S.pos=S.pos.filter(x=>x!==o);if(S.cur===o.id)S.cur='';log('Order deleted','Order '+o.id);say('or','warn','Order '+o.id+' deleted.')},
@@ -856,18 +889,20 @@ Object.assign(ACT,{
   bkCsvCopy(){say('bk',copyText(stockCsv())?'ok':'bad','Stock list copied. Paste it into a text file and save it with a name ending in .csv, then open it in Excel.')},
   bkRestore(){const t=document.getElementById('bkText').value.trim();let j;try{j=JSON.parse(t)}catch(e){}if(!j||!j.clinic||!j.clinic.packages||!j.pharmacy)return say('bkr','bad','That is not a backup from this app. Nothing was changed.');
     if(!ui.bkArm){ui.bkArm=true;return say('bkr','warn','This will replace everything in the app on this computer with the backup: '+j.clinic.packages.length+' clinic cartons and '+j.pharmacy.packages.length+' pharmacy cartons. Paste the backup again and click the button once more to go ahead.')}
-    ui.bkArm=false;dropCustom();S=j.clinic;RX=j.pharmacy;if(j.cost&&j.cost.po&&(!COST.pw||ui.mgr)){COST=j.cost;costSave();ui.mgr=false}(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));log('Restored from backup','Backup made '+fmtDT(j.made));say('bkr','ok','Restored. '+S.packages.length+' clinic cartons and '+RX.packages.length+' pharmacy cartons are back.')},
-  mgSet(){const a=document.getElementById('mgPw1').value,b=document.getElementById('mgPw2').value;if(COST.pw&&!mgrOn())return;if(a.length<8)return say('mg','bad','Use 8 characters or more.');if(a!==b)return say('mg','bad','The two entries do not match.');
-    const salt=newSalt();return hashPw(a,salt).then(h=>{COST.pw={salt,hash:h};costSave();ui.mgr=true;ui.mgrAt=now();log('Management password set','');say('mg','ok','Password set. This screen is unlocked.');render()})},
-  mgUnlock(){const v=document.getElementById('mgPw').value;if(!COST.pw)return;return hashPw(v,COST.pw.salt).then(h=>{if(h===COST.pw.hash){ui.mgr=true;ui.mgrAt=now();ui.msg={};log('Management screen unlocked','')}else{log('Management password refused','');say('mg','bad','That password is not right.')}render()})},
-  mgLock(){ui.mgr=false;say('mg','ok','Locked.')},
-  mgWipe(){if(!ui.costArm){ui.costArm=true;return say('mg','warn','This erases every cost on this computer and removes the password. Stock records are not touched. Click the button again to go ahead.')}ui.costArm=false;COST=costEmpty();costSave();ui.mgr=false;log('Costs and management password erased','');say('mg','warn','All costs and the password were erased. Set a new password to start again.')},
-  mgCosts(){if(!mgrOn())return;let k=0,bad=0;document.querySelectorAll('#view input[data-cost]').forEach(el=>{const t=el.value.trim().replace(/[$,]/g,'');if(t===''){if(COST.ndc[el.dataset.cost]!=null){delete COST.ndc[el.dataset.cost];k++}return}const v=+t;if(!(v>=0)||!isFinite(v)){bad++;return}if(COST.ndc[el.dataset.cost]!==v){COST.ndc[el.dataset.cost]=v;k++}});costSave();ui.mgrAt=now();log('Costs updated',k+' products');say('mg',bad?'warn':'ok',k+' costs saved.'+(bad?' '+bad+' could not be read and were left as they were.':''))},
+    ui.bkArm=false;dropCustom();S=j.clinic;RX=j.pharmacy;costLock();if(j.cost&&Array.isArray(j.cost.users)){CS=j.cost;csSave()}(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));log('Restored from backup','Backup made '+fmtDT(j.made));say('bkr','ok','Restored. '+S.packages.length+' clinic cartons and '+RX.packages.length+' pharmacy cartons are back.')},
+  mgSetup(){const g=id=>document.getElementById(id).value,name=g('mgName').trim(),a=g('mgPw1'),b=g('mgPw2');if(CS.users.length)return;if(!nameOk(name))return say('mg','bad','Enter your name, letters only.');if(!pwOk(a))return say('mg','bad',PWRULE);if(a!==b)return say('mg','bad','The two password entries do not match.');
+    say('mg','ok','Setting up.');return costSetup(name,a,ui.legacy).then(()=>{if(ui.legacy){ui.legacy=null;try{localStorage.removeItem('rxmt_cost_v1')}catch(e){}}ui.mgr=true;ui.mgrAt=now();ui.mgrName=name;log('Manager sign in set up',name);say('mg','ok','Set up. You are signed in as '+name+'.');save();render()})},
+  mgUnlock(){const who=document.getElementById('mgWho').value,pw=document.getElementById('mgPw').value;return costUnlock(who,pw).then(nm=>{if(nm){ui.mgr=true;ui.mgrAt=now();ui.mgrName=nm;ui.msg={};log('Management screen opened','By '+nm)}else{log('Management sign in refused','For '+who);say('mg','bad','That password is not right for '+who+'.')}save();render()})},
+  mgLock(){const nm=ui.mgrName;costLock();log('Management screen locked','By '+nm);say('mg','ok','Locked.')},
+  mgWipe(){if(!ui.costArm){ui.costArm=true;return say('mg','warn','This erases every cost on this computer and removes every manager sign in. Stock records are not touched. Click the button again to go ahead.')}ui.costArm=false;CS=csEmpty();csSave();costLock();log('Costs and manager sign ins erased','');say('mg','warn','All costs and sign ins were erased. Set up the first manager to start again.')},
+  mgAdd(){if(!mgrOn())return;const g=id=>document.getElementById(id).value,name=g('mgName').trim(),a=g('mgPw1'),b=g('mgPw2');if(!nameOk(name))return say('mg','bad','Enter the name, letters only.');if(CS.users.some(u=>u.name.toLowerCase()===name.toLowerCase()))return say('mg','bad',name+' is already on the list.');if(!pwOk(a))return say('mg','bad',PWRULE);if(a!==b)return say('mg','bad','The two password entries do not match.');
+    return wrapFor(name,a).then(u=>{CS.users.push(u);csSave();ui.mgrAt=now();log('Manager added',name+', added by '+ui.mgrName);say('mg','ok',name+' can now sign in.');save();render()})},
+  mgDrop(el){if(!mgrOn())return;const nm=el.dataset.name;if(nm===ui.mgrName||CS.users.length<2)return;CS.users=CS.users.filter(u=>u.name!==nm);csSave();log('Manager removed',nm+', removed by '+ui.mgrName);say('mg','ok',nm+' can no longer sign in.')},
+  mgCosts(){if(!mgrOn())return;let k=0,bad=0;document.querySelectorAll('#view input[data-cost]').forEach(el=>{const t=el.value.trim().replace(/[$,]/g,'');if(t===''){if(COST.ndc[el.dataset.cost]!=null){delete COST.ndc[el.dataset.cost];k++}return}const v=+t;if(!(v>=0)||!isFinite(v)){bad++;return}if(COST.ndc[el.dataset.cost]!==v){COST.ndc[el.dataset.cost]=v;k++}});ui.mgrAt=now();log('Costs updated',k+' products, by '+ui.mgrName);say('mg',bad?'warn':'ok',k+' costs saved.'+(bad?' '+bad+' could not be read and were left as they were.':''));return costPersist()},
+  mgPaste(){if(!mgrOn())return;const r=parseCostText(document.getElementById('mgPaste').value);if(!r.out.length&&!r.bad.length)return say('mg','bad','Paste at least one line: the NDC, a comma, then the cost.');r.out.forEach(x=>{COST.ndc[x.ndc]=x.cost});ui.mgrAt=now();log('Cost list loaded',r.out.length+' products, by '+ui.mgrName);say('mg',r.bad.length?'warn':'ok',r.out.length+' costs loaded.'+(r.bad.length?' These lines could not be read or are not on the item list: '+r.bad.join('; '):''));return costPersist()},
   mgPrint(){if(mgrOn()&&canDL())window.print()},
-  mgCsv(){if(!mgrOn())return;say('mg',giveFile('Rx Meds Tracker stock list with costs.csv',stockCsv(true),'text/csv')?'ok':'bad','Stock list with costs saved to your Downloads folder.')},
-  mgBk(){if(!mgrOn())return;say('mg',giveFile('Rx Meds Tracker backup with costs.json',backupText(true),'application/json')?'ok':'bad','Backup with costs saved to your Downloads folder.')},
-  mgCsvCopy(){if(!mgrOn())return;say('mg',copyText(stockCsv(true))?'ok':'bad','Stock list with costs copied.')},
-  mgBkCopy(){if(!mgrOn())return;say('mg',copyText(backupText(true))?'ok':'bad','Backup with costs copied.')},
+  mgCsv(){if(!mgrOn())return;log('Stock list with costs saved','By '+ui.mgrName);say('mg',giveFile('Rx Meds Tracker stock list with costs.csv',stockCsv(true),'text/csv')?'ok':'bad','Stock list with costs saved to your Downloads folder.')},
+  mgCsvCopy(){if(!mgrOn())return;log('Stock list with costs copied','By '+ui.mgrName);say('mg',copyText(stockCsv(true))?'ok':'bad','Stock list with costs copied.')},
   itemCancel(){ui.newItem=null},
   askCancel(){const a=ui.ask;ui.ask=null;say(a&&a.from==='pharmacy'?'rx':'rcv','warn','Nothing was added.')},
   askClinic(){const a=ui.ask;ui.ask=null;if(!a)return;
@@ -931,7 +966,7 @@ const VIEWS=Object.keys(V);
 const SHARED=['items','scanner'];
 function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:(ui.mode==='pharmacy'?'rxin':'overview')}
 function render(){
-  const v=cur();if(v!=='manage')ui.mgr=false;if(!SHARED.includes(v))ui.mode=v.startsWith('rx')?'pharmacy':'clinic';try{localStorage.setItem('rxmt_mode',ui.mode)}catch(e){}
+  const v=cur();if(v!=='manage'&&(ui.mgr||MK))costLock();if(!SHARED.includes(v))ui.mode=v.startsWith('rx')?'pharmacy':'clinic';try{localStorage.setItem('rxmt_mode',ui.mode)}catch(e){}
   const ph=ui.mode==='pharmacy';document.getElementById('nav').hidden=ph;document.getElementById('navRx').hidden=!ph;document.getElementById('siteLab').hidden=ph;
   document.getElementById('modeClinic').className=ph?'':'on';document.getElementById('modePharm').className=ph?'on':'';document.getElementById('modeClinic').setAttribute('aria-pressed',!ph);document.getElementById('modePharm').setAttribute('aria-pressed',ph);
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -944,7 +979,7 @@ function render(){
 }
 document.getElementById('view').addEventListener('click',e=>{const cs=e.target.closest('[data-colset]');if(cs){const v=cur();if(cs.dataset.colset==='all')PREF[v]=[];else delete PREF[v];savePref();render();return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();rxSave();if(location.hash===h)render()});
-document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind',opScan:'opAdd',mgPw:'mgUnlock',mgPw2:'mgSet'}[e.target.id];if(e.target.id==='tagIn'||e.target.id==='opTag'){e.preventDefault();const sb=document.querySelector('#view input.scan');if(sb)sb.focus();return}if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
+document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind',opScan:'opAdd',mgPw:'mgUnlock'}[e.target.id];if(e.target.id==='tagIn'||e.target.id==='opTag'){e.preventDefault();const sb=document.querySelector('#view input.scan');if(sb)sb.focus();return}if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
   if(e.target.dataset.col!==undefined){const w=cur(),box=e.target.closest('.colbox');PREF[w]=[...box.querySelectorAll('input[data-col]')].filter(x=>!x.checked).map(x=>x.dataset.col);savePref();render();return}
   if(id==='rxPo'){RX.po=v.trim();rxSave()}else if(id==='rxAcct'){RX.acct=v;rxSave()}else if(id==='rxProd')ui.rxProd=v;else if(id==='fSite')ui.stockSite=v;else if(id==='fType')ui.stockType=v;else if(id==='fProd')ui.stockProd=v;else if(id==='fStat')ui.stockStatus=v;else if(id==='cntSite'){ui.countSite=v;ui.scanned={};ui.extra=[]}
@@ -968,7 +1003,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=15;
+const BUILD=16;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
@@ -979,7 +1014,7 @@ document.getElementById('resetBtn').addEventListener('click',()=>{if(!ui.confirm
 addEventListener('hashchange',()=>{const keep=ui.msg.man&&cur()==='manifests'?ui.msg:{};ui.msg=keep;render()});
 document.getElementById('modeClinic').addEventListener('click',()=>{ui.mode='clinic';ui.msg={};if(location.hash==='#overview')render();else location.hash='overview'});
 document.getElementById('modePharm').addEventListener('click',()=>{ui.mode='pharmacy';ui.msg={};if(location.hash==='#rxin')render();else location.hash='rxin'});
-function start(d){COST=costLoad()||costEmpty();RX=rxLoad()||rxSeed();try{ui.mode=localStorage.getItem('rxmt_mode')==='pharmacy'?'pharmacy':'clinic'}catch(e){}S=(d&&d.S&&d.S.pos&&d.S)||load()||empty();(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
+function start(d){CS=csLoad()||csEmpty();try{const o=JSON.parse(localStorage.getItem('rxmt_cost_v1'));if(o&&o.po&&o.ndc&&(Object.keys(o.po).length||Object.keys(o.ndc).length)&&!CS.users.length)ui.legacy={po:o.po,ndc:o.ndc}}catch(e){}RX=rxLoad()||rxSeed();try{ui.mode=localStorage.getItem('rxmt_mode')==='pharmacy'?'pharmacy':'clinic'}catch(e){}S=(d&&d.S&&d.S.pos&&d.S)||load()||empty();(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));if(d&&d.ui)Object.assign(ui,d.ui);if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';document.getElementById('siteSel').value=ui.site;render()}
 try{window.claude?.hot?.snapshot(()=>({S,ui:{site:ui.site,dest:ui.dest,countSite:ui.countSite,stockSite:ui.stockSite,stockProd:ui.stockProd,stockStatus:ui.stockStatus}}))}catch(e){}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
 
