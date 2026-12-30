@@ -140,7 +140,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v24</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v25</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
@@ -235,7 +235,10 @@ function ndc11From(text,ndc10){const t=String(text||'').trim(),seg=t.split(/[-\s
 const recvD=p=>fmtDT(p.received);
 const chkD=p=>p.checked?fmtDT(p.checked):p.status==='Awaiting check in'?'<span class="chip warn">Not yet</span>':p.site==='OC'?fmtDT(p.received):'';
 const TYPES=['Buy and bill','White bag','Patient supplied','Manufacturer supplied','Sample'];
-const TYPENOTE={'Buy and bill':'Clinic stock, bought on the purchase order. Drug and administration are billable.','White bag':'Sent by a pharmacy for one patient. Not clinic stock. Administration only is billable.','Patient supplied':'Brought in by the patient. Not clinic stock. Administration only is billable.','Manufacturer supplied':'Free drug from a manufacturer program for one patient. Not clinic stock. Administration only is billable.','Sample':'Manufacturer sample. Not purchased. Administration only is billable.'};
+// White bag is no longer its own button: it is recorded as Patient supplied. Cartons already saved as White bag keep that label.
+const PICKTYPES=TYPES.filter(t=>t!=='White bag');const hasWB=()=>{try{return S.packages.some(p=>p.source==='White bag')}catch(e){return false}};
+const typeBtn=(ty,on,act)=>`<button class="seg ${on?'on':''}" aria-pressed="${on}" data-act="${act}" data-type="${ty}"${ty==='Patient supplied'?' style="line-height:1.15;padding-top:7px;padding-bottom:7px"':''}>${ty}${ty==='Patient supplied'?'<span style="display:block;font-size:11px;font-weight:500;opacity:.85">includes white bag</span>':''}</button>`;
+const TYPENOTE={'Buy and bill':'Clinic stock, bought on the purchase order. Drug and administration are billable.','White bag':'Sent by a pharmacy for one patient. Not clinic stock. Administration only is billable.','Patient supplied':'Brought in by the patient, or sent by a pharmacy for one patient (white bag). Not clinic stock. Administration only is billable.','Manufacturer supplied':'Free drug from a manufacturer program for one patient. Not clinic stock. Administration only is billable.','Sample':'Manufacturer sample. Not purchased. Administration only is billable.'};
 const TYPECLS={'White bag':'info','Patient supplied':'warn','Manufacturer supplied':'ok','Sample':''};
 const isBB=p=>p.source==='Buy and bill';
 const typeChip=p=>isBB(p)?'Buy and bill':'<span class="chip '+TYPECLS[p.source]+'">'+esc(p.source)+'</span>';
@@ -491,7 +494,7 @@ V.overview=()=>{
   <div class="card"><h2>Stock on hand by product and clinic</h2><p class="note">Cartons checked in and on the shelf. Cartons still waiting for clinic check in are not counted here until the clinic scans them.</p><div class="tw"><table><tr><th>Product</th>${SITES.map(s=>`<th class="c">${siteChip(s.id)}</th>`).join('')}<th class="c">Total</th></tr>
    ${prods.map(pr=>{const r=SITES.map(s=>st.filter(p=>p.site===s.id&&ITEM[p.ndc].product===pr).length);return `<tr><td><b>${esc(pr)}</b></td>${r.map(x=>`<td class="c">${x||''}</td>`).join('')}<td class="c"><b>${r.reduce((a,b)=>a+b,0)}</b></td></tr>`}).join('')}</table></div></div>
   <div class="card"><h2>Stock on hand by stock type and clinic</h2><p class="note">Only buy and bill stock belongs to the clinic and can be billed as drug. Everything else is administration only.</p><div class="tw"><table><tr><th>Stock type</th>${SITES.map(s=>`<th class="c">${siteChip(s.id)}</th>`).join('')}<th class="c">Total</th><th>Billing</th></tr>
-   ${TYPES.map(ty=>{const r=SITES.map(s=>st.filter(p=>p.site===s.id&&p.source===ty).length);return `<tr><td>${typeChip({source:ty})}</td>${r.map(x=>`<td class="c">${x||''}</td>`).join('')}<td class="c"><b>${r.reduce((a,b)=>a+b,0)}</b></td><td>${billText({source:ty})}</td></tr>`}).join('')}</table></div></div>
+   ${TYPES.filter(ty=>ty!=='White bag'||hasWB()).map(ty=>{const r=SITES.map(s=>st.filter(p=>p.site===s.id&&p.source===ty).length);return `<tr><td>${typeChip({source:ty})}</td>${r.map(x=>`<td class="c">${x||''}</td>`).join('')}<td class="c"><b>${r.reduce((a,b)=>a+b,0)}</b></td><td>${billText({source:ty})}</td></tr>`}).join('')}</table></div></div>
   <div class="card"><h2>Needs attention</h2><div class="tw"><table><tr><th>What</th><th>Product</th><th>NDC</th><th>Lot</th><th>Clinic</th><th class="n">Cartons</th><th>Expires</th></tr>
    ${group([...gone,...soon],p=>p.ndc+'|'+p.lot+'|'+p.site).map(g=>{const p=g[0];return `<tr><td>${expState(p)==='bad'?'<span class="chip bad">Expired on shelf</span>':'<span class="chip warn">Short dated</span>'}</td><td>${iname(p.ndc)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${siteChip(p.site)}</td><td class="n">${g.length}</td><td>${expChip(p)}</td></tr>`}).join('')||'<tr><td colspan="7">Nothing short dated or expired.</td></tr>'}</table></div></div>`};
 
@@ -511,7 +514,7 @@ V.receive=()=>{
    ${SITES.map(x=>{const k=pk.filter(p=>p.site===x.id).length;return `<button class="pill ${x.id===d?'on':''}" style="${sv(x.id)}" aria-pressed="${x.id===d}" data-act="pickDest" data-site="${x.id}">${x.name}${k?`<span class="k">${k}</span>`:''}</button>`}).join('')}
    <span class="hint">The number is cartons scanned so far on this order.</span></div></div>
   <div><div class="step">2. Stock type</div><div class="pills" role="group" aria-label="Stock type for the next scans">
-   ${TYPES.map(ty=>`<button class="seg ${ty===ui.stype?'on':''}" aria-pressed="${ty===ui.stype}" data-act="pickType" data-type="${ty}">${ty}</button>`).join('')}
+   ${PICKTYPES.map(ty=>typeBtn(ty,ty===ui.stype,'pickType')).join('')}
    <span class="hint">${TYPENOTE[ui.stype]}</span></div>
    ${TAGGED.includes(ui.stype)?`<div class="row" style="margin-top:10px"><label>Tag number on this carton<input id="tagIn" class="mono" style="width:150px" placeholder="T-0142" value="${esc(ui.tag)}" autocomplete="off"></label><span class="hint" style="max-width:60ch">Put a numbered sticker on the carton and type the number here, then click the scan box. Write the same number in the chart in eCW. Never a name, initials, a birth date or a chart number.</span></div>`:''}</div>
   <div class="two"><div class="col">
@@ -702,7 +705,7 @@ V.opening=()=>{
   const d=ui.opSite,s=SITE[d],here=S.packages.filter(p=>p.opening&&p.site===d),last=S.packages.find(p=>p.id===ui.opLast),clinicItems=ITEMS.filter(i=>!i.rx).sort((a,b)=>(a.product+a.pack).localeCompare(b.product+b.pack));
   return `<div class="head"><div class="grow"><h1>Opening inventory</h1><p class="sub">Count what is already on the shelf at each clinic, once, on the day that clinic starts using the app. Cartons counted here go straight into stock.</p></div></div>
   <div><div class="step">1. Pick the clinic being counted</div><div class="pills" role="group" aria-label="Clinic being counted">${SITES.map(x=>{const k=S.packages.filter(p=>p.opening&&p.site===x.id).length;return `<button class="pill ${x.id===d?'on':''}" style="${sv(x.id)}" aria-pressed="${x.id===d}" data-act="opSite" data-site="${x.id}">${x.name}${k?`<span class="k">${k}</span>`:''}</button>`}).join('')}<span class="hint">The number is cartons counted so far.</span></div></div>
-  <div><div class="step">2. Stock type</div><div class="pills" role="group" aria-label="Stock type for the next scans">${TYPES.map(ty=>`<button class="seg ${ty===ui.opType?'on':''}" aria-pressed="${ty===ui.opType}" data-act="opType" data-type="${ty}">${ty}</button>`).join('')}<span class="hint">${TYPENOTE[ui.opType]}</span></div>
+  <div><div class="step">2. Stock type</div><div class="pills" role="group" aria-label="Stock type for the next scans">${PICKTYPES.map(ty=>typeBtn(ty,ty===ui.opType,'opType')).join('')}<span class="hint">${TYPENOTE[ui.opType]}</span></div>
    ${TAGGED.includes(ui.opType)?`<div class="row" style="margin-top:10px"><label>Tag number on this carton<input id="opTag" class="mono" style="width:150px" placeholder="T-0142" autocomplete="off"></label><span class="hint" style="max-width:60ch">A numbered sticker on the carton, with the same number written in the chart in eCW. Never a name, initials, a birth date or a chart number. Type it, then click the scan box.</span></div>`:''}</div>
   <div class="two"><div class="col">
    <div class="scanbox" style="${sv(d)}"><div class="bar"><div class="grow">3. Counting at ${s.name}</div><div class="small">Goes straight into stock</div></div>
@@ -839,7 +842,7 @@ V.stock=()=>{
   <div class="row"><label>Site<select id="fSite"><option value="">All sites</option>${SITES.map(s=>`<option value="${s.id}" ${ui.stockSite===s.id?'selected':''}>${s.name}</option>`).join('')}</select></label>
   <label>Product<select id="fProd"><option value="">All products</option>${PRODUCTS.map(p=>`<option ${ui.stockProd===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
   <label>Status<select id="fStat"><option value="">Any status</option>${['In stock','Awaiting check in',...OUTCOMES].map(s=>`<option ${ui.stockStatus===s?'selected':''}>${s}</option>`).join('')}</select></label>
-  <label>Stock type<select id="fType"><option value="">Any type</option>${TYPES.map(t=>`<option ${ui.stockType===t?"selected":""}>${t}</option>`).join("")}</select></label><span class="chip">${list.length} packages</span></div>
+  <label>Stock type<select id="fType"><option value="">Any type</option>${TYPES.filter(t=>t!=="White bag"||hasWB()).map(t=>`<option ${ui.stockType===t?"selected":""}>${t}</option>`).join("")}</select></label><span class="chip">${list.length} packages</span></div>
   <div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Clinic</th><th>Status</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Purchase order</th><th>Received from</th><th>Manifest</th><th>Stock type</th></tr>
   ${list.slice(0,150).map(p=>`<tr><td>${pname(p)}</td><td>${esc(ITEM[p.ndc].mfr)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td><td class="mono">${p.man||''}</td><td>${typeChip(p)}</td></tr>`).join('')||'<tr><td colspan="14">No packages match.</td></tr>'}</table></div>${list.length>150?'<p class="note">Showing the first 150.</p>':''}</div>`};
 
@@ -1183,7 +1186,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=24;
+const BUILD=25;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
