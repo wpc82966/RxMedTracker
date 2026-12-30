@@ -28,23 +28,24 @@ create table if not exists public.cartons (
   lot        text not null default '',
   site       text not null default '',
   status     text not null,
+  removed    boolean not null default false,   -- an undone scan is marked removed, never deleted
   data       jsonb not null,
   updated_at timestamptz not null default now(),
   updated_by text not null default ''
 );
 -- The same carton (same product and serial) can exist only once, across every location and both sides.
-create unique index if not exists cartons_one_per_serial on public.cartons (ndc, serial) where serial <> '';
+create unique index if not exists cartons_one_per_serial on public.cartons (ndc, serial) where serial <> '' and not removed;
 create index if not exists cartons_site on public.cartons (side, site, status);
 create index if not exists cartons_lot on public.cartons (lot);
 
 create table if not exists public.manifests (
-  id text primary key, to_site text not null, data jsonb not null,
+  id text primary key, to_site text not null, removed boolean not null default false, data jsonb not null,
   updated_at timestamptz not null default now(), updated_by text not null default '');
 create table if not exists public.orders (
-  id text primary key, data jsonb not null,
+  id text primary key, removed boolean not null default false, data jsonb not null,
   updated_at timestamptz not null default now(), updated_by text not null default '');
 create table if not exists public.items (
-  code text primary key, data jsonb not null, needs_review boolean not null default false,
+  code text primary key, removed boolean not null default false, data jsonb not null, needs_review boolean not null default false,
   updated_at timestamptz not null default now(), updated_by text not null default '');
 create table if not exists public.settings (
   key text primary key, data jsonb not null,
@@ -52,7 +53,8 @@ create table if not exists public.settings (
 create table if not exists public.activity (
   id bigint generated always as identity primary key,
   side text not null check (side in ('clinic','pharmacy')),
-  at timestamptz not null default now(), who text not null default '', act text not null, detail text not null default '');
+  at timestamptz not null default now(), who text not null default '', site text not null default '', act text not null, detail text not null default '');
+create index if not exists activity_recent on public.activity (side, at desc);
 create table if not exists public.scan_problems (
   id bigint generated always as identity primary key,
   at timestamptz not null default now(), who text not null default '', screen text not null, problem text not null, sent text not null, build int);
@@ -92,7 +94,7 @@ do $$ declare t record; begin
 end $$;
 
 create or replace function public.stamp_who() returns trigger language plpgsql security definer set search_path = public as $$
-begin new.who := public.my_email(); new.at := now(); return new; end $$;
+begin new.who := public.my_email(); if new.at is null or new.at > now() then new.at := now(); end if; return new; end $$;   -- the name is always the signed in person; the time may be earlier (an imported backup) but never in the future
 do $$ declare t text; begin
   foreach t in array array['activity','scan_problems','cost_inbox'] loop
     execute format('drop trigger if exists stamp_who on public.%I', t);
