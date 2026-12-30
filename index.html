@@ -140,7 +140,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v26</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v27</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
@@ -806,8 +806,39 @@ V.backup=()=>`<div class="head"><div class="grow"><h1>Backup</h1><p class="sub">
   <div class="tiles"><div class="tile"><b>${S.packages.length}</b><span>clinic cartons on record</span></div><div class="tile"><b>${RX.packages.length}</b><span>pharmacy cartons on record</span></div><div class="tile"><b>${S.pos.filter(o=>o.lines.length).length}</b><span>orders on file</span></div></div>
   <div class="card"><h2>Keep a copy</h2><p class="note">Take a backup at the end of each check in. The backup holds both the clinic and the pharmacy records. Costs are in the backup too, but encrypted: they can only be read by a manager signing in.</p>
    <div class="btns">${canDL()?'<button class="pri" data-act="bkFile">Save backup file</button><button data-act="invSave">Save inventory for Excel</button><button data-act="bkCsv">Save stock list (CSV)</button>':''}<button ${canDL()?'':'class="pri"'} data-act="bkCopy">Copy backup to clipboard</button><button data-act="bkCsvCopy">Copy stock list to clipboard</button></div>${msg('bk')}</div>
-  <div class="card"><h2>Restore from a backup</h2><p class="note">Paste the contents of a backup here. This replaces everything now in the app on this computer, clinic and pharmacy.</p>
-   <label>Backup text<textarea id="bkText" spellcheck="false"></textarea></label><div class="btns" style="margin-top:10px"><button data-act="bkRestore">${ui.bkArm?'Click again to replace everything':'Restore from this backup'}</button></div>${msg('bkr')}</div>`;
+  <div class="card"><h2>Bring in a backup file</h2><p class="note">Choose a backup file saved from this app, on this computer or another one. You then pick whether to add it to what is here or replace what is here. Nothing changes until you pick.</p>
+   <div class="row"><label>Choose the backup file<input id="bkPick" type="file" accept=".json,application/json" style="padding:8px"></label></div>
+   ${ui.bkPend?`<div class="msg warn" style="margin-top:12px">File chosen: backup saved ${fmtDT(ui.bkPend.made)}, holding ${ui.bkPend.nc} clinic cartons and ${ui.bkPend.nr} pharmacy cartons. This computer now holds ${S.packages.length} clinic and ${RX.packages.length} pharmacy cartons.</div>
+    <div class="btns" style="margin-top:10px"><button class="pri" data-act="bkMerge">Add it to what is on this computer</button><button data-act="bkReplace">${ui.bkArm?'Click again to replace everything':'Replace everything on this computer with it'}</button><button data-act="bkCancel">Cancel</button></div>
+    <p class="note" style="margin:10px 0 0"><b>Add</b> combines the two. A carton in both is kept once, matched by NDC and serial, and takes whichever copy is further along (checked in beats waiting, used beats in stock). Use this to bring files from several people into one computer. <b>Replace</b> wipes this computer and loads the file as it is. Neither can be undone, so save a backup of this computer first.</p>`:''}
+   ${msg('bkr')}
+   <details style="margin-top:12px"><summary style="cursor:pointer;font-size:14px;color:var(--ink2)">Or paste the contents of a backup</summary><label style="margin-top:8px">Backup text<textarea id="bkText" spellcheck="false"></textarea></label><div class="btns" style="margin-top:10px"><button data-act="bkPasteLoad">Use what I pasted</button></div></details></div>`;
+// ---------- combine another computer's backup with this one ----------
+const pkKey=p=>p.noSerial||!p.serial?'NS|'+p.ndc+'|'+p.lot+'|'+p.site+'|'+p.received:p.ndc+'|'+p.serial;
+const stRank=s=>s==='Awaiting check in'?0:s==='In stock'||s==='Received'?1:2;
+function readBackup(text){let j;try{j=JSON.parse(String(text).trim())}catch(e){}if(!j||j.app!=='Rx Meds Tracker'||!j.clinic||!Array.isArray(j.clinic.packages)||!j.pharmacy||!Array.isArray(j.pharmacy.packages))return null;return j}
+function mergeBackup(j){const C=j.clinic,R=j.pharmacy,out={add:0,upd:0,same:0,skip:0,radd:0,rupd:0,rsame:0,man:0,pos:0};
+  (C.custom||[]).forEach(i=>{if(i&&/^\d{11}$/.test(i.ndc)&&!ITEM[i.ndc]){addItem(Object.assign({},i));S.custom=(S.custom||[]).concat([i])}});
+  // manifests: the same number on two computers can be two different coolers, so match on number, clinic and time opened
+  const mmap={};(C.manifests||[]).forEach(m=>{let mine=S.manifests.find(x=>x.to===m.to&&x.opened===m.opened);
+    if(!mine){let id=m.id,k=0;while(S.manifests.some(x=>x.id===id))id=m.id+'-'+String.fromCharCode(66+k++);mine=Object.assign({},m,{id,pk:[]});S.manifests.push(mine);out.man++}
+    else{if(!mine.left&&m.left){mine.left=m.left;mine.how=m.how}}mmap[m.id]=mine.id});
+  const idx=new Map(S.packages.map(p=>[pkKey(p),p]));
+  C.packages.forEach(p=>{if(!ITEM[p.ndc]){out.skip++;return}const k=pkKey(p),mine=idx.get(k),man=p.man?mmap[p.man]||null:null;
+    if(!mine){const q=Object.assign({},p,{id:'P'+(S.seq++),man});S.packages.push(q);idx.set(k,q);out.add++}
+    else if(stRank(p.status)>stRank(mine.status)){Object.assign(mine,p,{id:mine.id,man:man||mine.man});out.upd++}else out.same++});
+  S.manifests.forEach(m=>{m.pk=S.packages.filter(p=>p.man===m.id).map(p=>p.id)});
+  (C.pos||[]).forEach(o=>{const mine=S.pos.find(x=>x.id===o.id);if(!mine){S.pos.push(JSON.parse(JSON.stringify(o)));out.pos++}
+    else{if(!(mine.lines||[]).length&&(o.lines||[]).length)mine.lines=o.lines;if(!mine.finished&&o.finished)mine.finished=o.finished;const have=new Set((mine.shorts||[]).map(x=>JSON.stringify(x)));(o.shorts||[]).forEach(x=>{if(!have.has(JSON.stringify(x)))(mine.shorts=mine.shorts||[]).push(x)})}});
+  {const have=new Set((S.counts||[]).map(x=>JSON.stringify(x)));(C.counts||[]).forEach(x=>{if(!have.has(JSON.stringify(x)))(S.counts=S.counts||[]).push(x)})}
+  const logs=(mine,theirs)=>{const have=new Set(mine.map(l=>l.t+'|'+l.act+'|'+l.det));(theirs||[]).forEach(l=>{if(l&&!have.has(l.t+'|'+l.act+'|'+l.det))mine.push(l)});mine.sort((a,b)=>b.t-a.t)};
+  logs(S.log,C.log);
+  const ridx=new Map(RX.packages.map(p=>[p.ndc+'|'+p.serial,p]));
+  R.packages.forEach(p=>{if(!ITEM[p.ndc]){out.skip++;return}const k=p.ndc+'|'+p.serial,mine=ridx.get(k);
+    if(!mine){const q=Object.assign({},p,{id:'R'+(RX.seq++)});RX.packages.push(q);ridx.set(k,q);out.radd++}else if(p.status==='Recalled'&&mine.status!=='Recalled'){mine.status='Recalled';out.rupd++}else out.rsame++});
+  logs(RX.log,R.log);
+  const sum='Backup saved '+fmtDT(j.made)+' added: '+out.add+' clinic cartons new, '+out.upd+' updated, '+out.same+' already here; '+out.radd+' pharmacy cartons new, '+out.rsame+' already here'+(out.skip?'; '+out.skip+' skipped (product not on the item list)':'');
+  log('Backup added to this computer',sum);rxLog('Backup added to this computer',sum);return {out,sum}}
 // ---------- management: costs and inventory value ----------
 const mgrOn=()=>!!(ui.mgr&&MK&&now()-ui.mgrAt<20*60e3);
 V.manage=()=>{
@@ -1053,9 +1084,10 @@ Object.assign(ACT,{
   bkCsv(){say('bk',giveFile('Rx Meds Tracker stock list.csv',stockCsv(),'text/csv')?'ok':'bad','Stock list saved to your Downloads folder. It opens in Excel.')},
   bkCopy(){say('bk',copyText(backupText())?'ok':'bad','Backup copied. Paste it into a document and save it.')},
   bkCsvCopy(){say('bk',copyText(stockCsv())?'ok':'bad','Stock list copied. Paste it into a text file and save it with a name ending in .csv, then open it in Excel.')},
-  bkRestore(){const t=document.getElementById('bkText').value.trim();let j;try{j=JSON.parse(t)}catch(e){}if(!j||!j.clinic||!j.clinic.packages||!j.pharmacy)return say('bkr','bad','That is not a backup from this app. Nothing was changed.');
-    if(!ui.bkArm){ui.bkArm=true;return say('bkr','warn','This will replace everything in the app on this computer with the backup: '+j.clinic.packages.length+' clinic cartons and '+j.pharmacy.packages.length+' pharmacy cartons. Paste the backup again and click the button once more to go ahead.')}
-    ui.bkArm=false;dropCustom();S=j.clinic;RX=j.pharmacy;costLock();if(j.cost&&Array.isArray(j.cost.users)){CS=j.cost;csSave()}(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));log('Restored from backup','Backup made '+fmtDT(j.made));say('bkr','ok','Restored. '+S.packages.length+' clinic cartons and '+RX.packages.length+' pharmacy cartons are back.')},
+  bkPasteLoad(){const j=readBackup(document.getElementById('bkText').value);if(!j)return say('bkr','bad','That is not a backup from this app. Nothing was changed.');ui.bkArm=false;ui.bkPend={j,made:j.made,nc:j.clinic.packages.length,nr:j.pharmacy.packages.length}},
+  bkCancel(){ui.bkPend=null;ui.bkArm=false},
+  bkMerge(){const x=ui.bkPend;if(!x)return;ui.bkPend=null;ui.bkArm=false;const r=mergeBackup(x.j);say('bkr',r.out.skip?'warn':'ok','Added. '+r.sum+'. This computer now holds '+S.packages.length+' clinic and '+RX.packages.length+' pharmacy cartons.')},
+  bkReplace(){const x=ui.bkPend;if(!x)return;if(!ui.bkArm){ui.bkArm=true;return}const j=x.j;ui.bkPend=null;ui.bkArm=false;dropCustom();S=j.clinic;RX=j.pharmacy;costLock();if(j.cost&&Array.isArray(j.cost.users)){CS=j.cost;csSave()}(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));log('Restored from backup','Backup made '+fmtDT(j.made));say('bkr','ok','Replaced. '+S.packages.length+' clinic cartons and '+RX.packages.length+' pharmacy cartons are now on this computer.')},
   mgSetup(){const g=id=>document.getElementById(id).value,name=g('mgName').trim(),a=g('mgPw1'),b=g('mgPw2');if(CS.users.length)return;if(!nameOk(name))return say('mg','bad','Enter your name, letters only.');if(!pwOk(a))return say('mg','bad',PWRULE);if(a!==b)return say('mg','bad','The two password entries do not match.');
     say('mg','ok','Setting up.');return costSetup(name,a,ui.legacy).then(()=>{if(ui.legacy){ui.legacy=null;try{localStorage.removeItem('rxmt_cost_v1')}catch(e){}}ui.mgr=true;ui.mgrAt=now();ui.mgrName=name;log('Manager sign in set up',name);say('mg','ok','Set up. You are signed in as '+name+'.');save();render()})},
   mgUnlock(){const who=document.getElementById('mgWho').value,pw=document.getElementById('mgPw').value;return costUnlock(who,pw).then(nm=>{if(nm){ui.mgr=true;ui.mgrAt=now();ui.mgrName=nm;ui.msg={};log('Management screen opened','By '+nm)}else{log('Management sign in refused','For '+who);say('mg','bad','That password is not right for '+who+'.')}save();render()})},
@@ -1164,6 +1196,7 @@ document.getElementById('view').addEventListener('click',e=>{const cs=e.target.c
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();rxSave();if(location.hash===h)render()});
 document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind',opScan:'opAdd',mgPw:'mgUnlock'}[e.target.id];if(e.target.id==='tagIn'||e.target.id==='opTag'){e.preventDefault();const sb=document.querySelector('#view input.scan');if(sb)sb.focus();return}if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
+  if(id==='bkPick'){const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const j=readBackup(rd.result);ui.msg={};ui.bkArm=false;if(!j){ui.bkPend=null;say('bkr','bad','That file is not a backup from this app. Nothing was changed.')}else ui.bkPend={j,made:j.made,nc:j.clinic.packages.length,nr:j.pharmacy.packages.length};render()};rd.onerror=()=>{say('bkr','bad','That file could not be read.');render()};rd.readAsText(f);return}
   if(id==='manFile'){const f=e.target.files&&e.target.files[0];if(!f)return;const key=cur()==='manifests'?'man':'ci';const rd=new FileReader();rd.onload=()=>{const r=loadManFile(rd.result);ui.msg={};say(key,r[0],r[1]);save();render()};rd.onerror=()=>{say(key,'bad','That file could not be read.');render()};rd.readAsText(f);return}
   if(e.target.dataset.col!==undefined){const w=cur(),box=e.target.closest('.colbox');PREF[w]=[...box.querySelectorAll('input[data-col]')].filter(x=>!x.checked).map(x=>x.dataset.col);savePref();render();return}
   if(id==='rxPo'){RX.po=v.trim();rxSave()}else if(id==='rxAcct'){RX.acct=v;rxSave()}else if(id==='rxProd')ui.rxProd=v;else if(id==='fSite')ui.stockSite=v;else if(id==='fType')ui.stockType=v;else if(id==='fProd')ui.stockProd=v;else if(id==='fStat')ui.stockStatus=v;else if(id==='cntSite'){ui.countSite=v;ui.scanned={};ui.extra=[]}
@@ -1187,7 +1220,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=26;
+const BUILD=27;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
