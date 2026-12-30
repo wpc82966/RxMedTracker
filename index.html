@@ -140,7 +140,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v25</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v26</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
@@ -237,11 +237,12 @@ const chkD=p=>p.checked?fmtDT(p.checked):p.status==='Awaiting check in'?'<span c
 const TYPES=['Buy and bill','White bag','Patient supplied','Manufacturer supplied','Sample'];
 // White bag is no longer its own button: it is recorded as Patient supplied. Cartons already saved as White bag keep that label.
 const PICKTYPES=TYPES.filter(t=>t!=='White bag');const hasWB=()=>{try{return S.packages.some(p=>p.source==='White bag')}catch(e){return false}};
-const typeBtn=(ty,on,act)=>`<button class="seg ${on?'on':''}" aria-pressed="${on}" data-act="${act}" data-type="${ty}"${ty==='Patient supplied'?' style="line-height:1.15;padding-top:7px;padding-bottom:7px"':''}>${ty}${ty==='Patient supplied'?'<span style="display:block;font-size:11px;font-weight:500;opacity:.85">includes white bag</span>':''}</button>`;
+const TYPELAB={'Patient supplied':'Patient Supply','Manufacturer supplied':'Manufacturer Supply'};const tlab=t=>TYPELAB[t]||t;
+const typeBtn=(ty,on,act)=>`<button class="seg ${on?'on':''}" aria-pressed="${on}" data-act="${act}" data-type="${ty}">${ty==='Patient supplied'?'<span style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;pointer-events:none"><span>Patient Supply</span><span style="font-size:11px;font-weight:500;opacity:.85;margin-top:2px">White Bag</span></span>':tlab(ty)}</button>`;
 const TYPENOTE={'Buy and bill':'Clinic stock, bought on the purchase order. Drug and administration are billable.','White bag':'Sent by a pharmacy for one patient. Not clinic stock. Administration only is billable.','Patient supplied':'Brought in by the patient, or sent by a pharmacy for one patient (white bag). Not clinic stock. Administration only is billable.','Manufacturer supplied':'Free drug from a manufacturer program for one patient. Not clinic stock. Administration only is billable.','Sample':'Manufacturer sample. Not purchased. Administration only is billable.'};
 const TYPECLS={'White bag':'info','Patient supplied':'warn','Manufacturer supplied':'ok','Sample':''};
 const isBB=p=>p.source==='Buy and bill';
-const typeChip=p=>isBB(p)?'Buy and bill':'<span class="chip '+TYPECLS[p.source]+'">'+esc(p.source)+'</span>';
+const typeChip=p=>isBB(p)?'Buy and bill':'<span class="chip '+TYPECLS[p.source]+'">'+esc(tlab(p.source))+'</span>';
 const billText=p=>isBB(p)?'Drug and administration':'Administration only';
 const REASONS=['Short shipped','Damaged','Wrong item sent','Arrived warm','Back ordered'];
 
@@ -842,7 +843,7 @@ V.stock=()=>{
   <div class="row"><label>Site<select id="fSite"><option value="">All sites</option>${SITES.map(s=>`<option value="${s.id}" ${ui.stockSite===s.id?'selected':''}>${s.name}</option>`).join('')}</select></label>
   <label>Product<select id="fProd"><option value="">All products</option>${PRODUCTS.map(p=>`<option ${ui.stockProd===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
   <label>Status<select id="fStat"><option value="">Any status</option>${['In stock','Awaiting check in',...OUTCOMES].map(s=>`<option ${ui.stockStatus===s?'selected':''}>${s}</option>`).join('')}</select></label>
-  <label>Stock type<select id="fType"><option value="">Any type</option>${TYPES.filter(t=>t!=="White bag"||hasWB()).map(t=>`<option ${ui.stockType===t?"selected":""}>${t}</option>`).join("")}</select></label><span class="chip">${list.length} packages</span></div>
+  <label>Stock type<select id="fType"><option value="">Any type</option>${TYPES.filter(t=>t!=="White bag"||hasWB()).map(t=>`<option value="${t}" ${ui.stockType===t?"selected":""}>${tlab(t)}</option>`).join("")}</select></label><span class="chip">${list.length} packages</span></div>
   <div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Clinic</th><th>Status</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Purchase order</th><th>Received from</th><th>Manifest</th><th>Stock type</th></tr>
   ${list.slice(0,150).map(p=>`<tr><td>${pname(p)}</td><td>${esc(ITEM[p.ndc].mfr)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${expChip(p)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td><td class="mono">${p.man||''}</td><td>${typeChip(p)}</td></tr>`).join('')||'<tr><td colspan="14">No packages match.</td></tr>'}</table></div>${list.length>150?'<p class="note">Showing the first 150.</p>':''}</div>`};
 
@@ -1186,7 +1187,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=25;
+const BUILD=26;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
