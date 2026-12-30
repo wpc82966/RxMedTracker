@@ -140,7 +140,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v19</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v20</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
@@ -151,6 +151,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
   </nav>
   <div class="sidefoot">
     <label id="siteLab">Working at <select id="siteSel"></select></label>
+    <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div>
     <button id="resetBtn" class="sm">Erase clinic data</button>
     <div>No patient data and no prices. What you enter is saved in this browser on this computer only. Use Backup to keep a copy.<br>CFHCS Finance, 12/30/26. Internal use only.</div>
   </div>
@@ -1032,7 +1033,7 @@ const SHARED=['items','scanner','backup'];
 function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:(ui.mode==='pharmacy'?'rxin':'overview')}
 function render(){
   const v=cur();if(v!=='manage'&&(ui.mgr||MK))costLock();if(!SHARED.includes(v))ui.mode=v.startsWith('rx')?'pharmacy':'clinic';try{localStorage.setItem('rxmt_mode',ui.mode)}catch(e){}
-  const ph=ui.mode==='pharmacy';document.getElementById('nav').hidden=ph;document.getElementById('navRx').hidden=!ph;document.getElementById('siteLab').hidden=ph;
+  const ph=ui.mode==='pharmacy';document.getElementById('nav').hidden=ph;document.getElementById('navRx').hidden=!ph;[['siteLab',!ph],['rxLab',ph]].forEach(([id,on])=>{const e=document.getElementById(id);if(e&&e.style)e.style.display=on?'':'none'});
   document.getElementById('modeClinic').className=ph?'':'on';document.getElementById('modePharm').className=ph?'on':'';document.getElementById('modeClinic').setAttribute('aria-pressed',!ph);document.getElementById('modePharm').setAttribute('aria-pressed',ph);
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
@@ -1069,7 +1070,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=16&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=19;
+const BUILD=20;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
