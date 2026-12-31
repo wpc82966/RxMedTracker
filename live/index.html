@@ -168,7 +168,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 15 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 16 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -758,18 +758,18 @@ function parseOrderText(text){const lines=[],bad=[];String(text||'').split(/\r?\
     if(!ITEM[ndc])return bad.push(t+' (NDC '+fmtNdc(ndc)+' is not on the item list)');if(!q||+q[1]<1)return bad.push(t+' (no quantity found)');
     const site=(SITES.find(s=>rest.toLowerCase().includes(s.name.toLowerCase()))||{}).id||'';const e=lines.find(l=>l.ndc===ndc&&l.site===site);if(e){e.qty+=+q[1];if(cost!=null)e.cost=cost}else lines.push({site,ndc,qty:+q[1],cost})});
   return {lines,bad}}
-V.orders=()=>{
+V.orders=()=>{const ed=S.pos.find(o=>o.id===ui.orEdit)||null;if(!ed)ui.orEdit=null;
   return `<div class="head"><div class="grow"><h1>Orders</h1><p class="sub">Enter what the distributor confirmed, so check in can show what is missing as the cartons are scanned.</p></div></div>
-  <div class="card"><h2>Enter an order</h2><p class="note">One line for each product: the NDC, a comma, then the number of cartons. Copy it from the distributor's order screen. Add a clinic name at the end of a line only if the order is already split by clinic. To record cost, add the cost of one carton as a third item, with the cents, for example 12345-6789-01, 5, 100.00. Costs are saved encrypted, apart from stock, and can only be seen on the Management screen after a manager signs in.</p>
-   <div class="row"><label>Purchase order number<input id="orPo" placeholder="From the order screen" style="width:220px"></label>
-    <label>Received from<select id="orAcct">${BUYACCTS.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
-    <label>Contract<select id="orCon">${CONTRACTS.map(c=>`<option>${c}</option>`).join('')}</select></label></div>
+  <div class="card"${ed?' style="border-color:var(--brand,#1d4ed8)"':''}><h2>${ed?'Change order '+esc(ed.id):'Enter an order'}</h2>${ed?`<p class="note"><b>You are changing an order already on file.</b> Fix the number, the distributor, the contract or the lines, then click Save changes. Cartons already scanned stay on this order.${poAll(ed).length?' '+poAll(ed).length+' cartons are scanned against it.':''}</p>`:''}<p class="note">One line for each product: the NDC, a comma, then the number of cartons. Copy it from the distributor's order screen. Add a clinic name at the end of a line only if the order is already split by clinic. To record cost, add the cost of one carton as a third item, with the cents, for example 12345-6789-01, 5, 100.00. Costs are saved encrypted, apart from stock, and can only be seen on the Management screen after a manager signs in.</p>
+   <div class="row"><label>Purchase order number<input id="orPo" placeholder="From the order screen" style="width:220px" value="${ed?esc(ed.id):''}"></label>
+    <label>Received from<select id="orAcct">${BUYACCTS.map(a=>`<option value="${a.id}"${ed&&ed.acct===a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <label>Contract<select id="orCon">${CONTRACTS.map(c=>`<option${ed&&ed.contract===c?' selected':''}>${c}</option>`).join('')}</select></label></div>
    <div style="margin-top:12px"><label>Order lines<textarea id="orLines" placeholder="50242-0136-01, 2&#10;49401-0101-01, 31" spellcheck="false">${esc(ui.orText)}</textarea></label></div>
-   <div class="btns" style="margin-top:10px"><button class="pri" data-act="orSave">Save order</button></div>${msg('or')}</div>
+   <div class="btns" style="margin-top:10px"><button class="pri" data-act="orSave">${ed?'Save changes':'Save order'}</button>${ed?'<button data-act="orEditCancel">Cancel, leave the order as it was</button>':''}</div>${msg('or')}</div>
   <div class="card"><h2>Orders on file</h2><div class="tw"><table><tr><th>Purchase order</th><th>Received from</th><th>Contract</th><th class="n">Products</th><th class="n">Cartons ordered</th><th class="n">Scanned</th><th>Status</th><th></th></tr>
    ${S.pos.map(o=>{const sc=poPk(o).length,q=o.lines.reduce((a,l)=>a+l.qty,0);return `<tr><td class="mono"><b>${esc(o.id)}</b></td><td>${esc(acctName(o.acct))}</td><td>${esc(o.contract||'Not set')}</td><td class="n">${new Set(o.lines.map(l=>l.ndc)).size}</td><td class="n">${q}</td><td class="n">${sc}</td>
      <td>${o.finished?'<span class="chip ok">Finished</span>':o.id===S.cur?'<span class="chip info">Being checked in</span>':sc?'<span class="chip warn">Started</span>':'<span class="chip">Not started</span>'}</td>
-     <td><button class="sm" data-act="orShow" data-id="${esc(o.id)}">${ui.orOpen===o.id?'Hide lines':'Show lines'}</button> ${o.id!==S.cur?`<button class="sm" data-act="orUse" data-id="${esc(o.id)}">Check in this order</button>`:''} ${!poAll(o).length?`<button class="sm" data-act="orDel" data-id="${esc(o.id)}">Delete</button>`:''} ${o.id==='No order entered'&&poAll(o).length&&S.cur!==o.id?`<button class="sm" data-act="orMove">Move its ${poAll(o).length} cartons to ${esc(S.cur)}</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="8">No orders entered yet.</td></tr>'}</table></div>
+     <td><button class="sm" data-act="orShow" data-id="${esc(o.id)}">${ui.orOpen===o.id?'Hide lines':'Show lines'}</button> ${o.id!==S.cur?`<button class="sm" data-act="orUse" data-id="${esc(o.id)}">Check in this order</button>`:''}  ${o.id!=='No order entered'?`<button class="sm" data-act="orEdit" data-id="${esc(o.id)}">Change</button>`:''} ${!poAll(o).length?`<button class="sm" data-act="orDel" data-id="${esc(o.id)}">Delete</button>`:''} ${o.id==='No order entered'&&poAll(o).length&&S.cur!==o.id?`<button class="sm" data-act="orMove">Move its ${poAll(o).length} cartons to ${esc(S.cur)}</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="8">No orders entered yet.</td></tr>'}</table></div>
    ${(()=>{const o=S.pos.find(x=>x.id===ui.orOpen);return o?`<div class="tw" style="margin-top:12px"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th>Clinic</th><th class="n">Cartons</th></tr>${o.lines.map(l=>`<tr><td>${iname(l.ndc)}</td><td>${esc(ITEM[l.ndc].mfr)}</td><td class="mono">${fmtNdc(l.ndc)}</td><td>${l.site?siteChip(l.site):'Whole order'}</td><td class="n">${l.qty}</td></tr>`).join('')||'<tr><td colspan="5">No lines.</td></tr>'}</table></div>`:''})()}</div>`};
 
 // ---------- manifest files: carry a manifest to the clinic's computer, and the result back ----------
@@ -1233,8 +1233,16 @@ Object.assign(ACT,{
   scClear(){ui.sc=null},
   practice(){return;S=practiceData();ui.last=null;ui.homeAns={};log('Practice data loaded','Made up lots, serials and counts')},
   orSave(){const g=id=>document.getElementById(id).value,id=g('orPo').trim(),text=g('orLines');ui.orText=text;
-    if(!id)return say('or','bad','Enter the purchase order number.');if(S.pos.some(o=>o.id===id))return say('or','bad','Purchase order '+id+' is already on file.');
+    if(!id)return say('or','bad','Enter the purchase order number.');const ed=S.pos.find(o=>o.id===ui.orEdit)||null;
+    if(S.pos.some(o=>o.id===id&&o!==ed))return say('or','bad','Purchase order '+id+' is already on file. To fix it, click Change next to it in the list below.');
+    if(ed&&id==='No order entered')return say('or','bad','Use the real purchase order number.');
     const r=parseOrderText(text);if(r.bad.length)return say('or','bad','Nothing was saved. These lines could not be read: '+r.bad.join('; '));if(!r.lines.length)return say('or','bad','Enter at least one line: the NDC, a comma, then the number of cartons.');
+    if(ed){const was=ed.id,pk=poAll(ed),acct=g('orAcct'),ci=[],what=[];r.lines.forEach(l=>{if(l.cost!=null)ci.push({po:id,ndc:l.ndc,cost:l.cost});delete l.cost});
+      const lt=ls=>ls.map(l=>l.site+'|'+l.ndc+'|'+l.qty).sort().join(',');if(was!==id)what.push('number changed from '+was+' to '+id);if(ed.acct!==acct)what.push('distributor changed to '+acctName(acct));if((ed.contract||'')!==g('orCon'))what.push('contract changed to '+g('orCon'));if(lt(ed.lines)!==lt(r.lines))what.push('lines changed to '+r.lines.length+' lines, '+r.lines.reduce((a,l)=>a+l.qty,0)+' cartons');
+      const off=[...new Set(pk.map(p=>p.ndc))].filter(n=>!r.lines.some(l=>l.ndc===n));
+      pk.forEach(p=>{p.po=id;if(isBB(p))p.acct=acct});ed.id=id;ed.acct=acct;ed.contract=g('orCon');ed.lines=r.lines;ed.shorts=(ed.shorts||[]).filter(x=>r.lines.some(l=>l.ndc===(x.ndc||x)));if(S.cur===was)S.cur=id;if(ui.orOpen===was)ui.orOpen=id;ui.orEdit=null;ui.orText='';
+      if(what.length)log('Order changed','Order '+id+': '+what.join('; '));say('or',off.length?'warn':'ok',what.length?'Order '+id+' changed: '+what.join('; ')+'.'+(off.length?' Note: '+off.length+' product'+(off.length===1?'':'s')+' already scanned on this order '+(off.length===1?'is':'are')+' no longer on its lines: '+off.map(n=>ITEM[n].product+' '+ITEM[n].pack).join(', ')+'.':''):'Nothing was different, so order '+id+' was left as it was.');
+      const okMsg=ui.msg.or[1];return ci.length?costDrop(ci).then(res=>{if(res==='sealed'||res==='saved')say('or',off.length?'warn':'ok',okMsg+' Costs on '+ci.length+' lines were sent on.');render()}):undefined}
     S.pos=S.pos.filter(o=>!(o.id==='No order entered'&&!poAll(o).length));const ci=[];r.lines.forEach(l=>{if(l.cost!=null)ci.push({po:id,ndc:l.ndc,cost:l.cost});delete l.cost});const nc=ci.length;S.pos.unshift({id,acct:g('orAcct'),contract:g('orCon'),placed:now(),finished:null,shorts:[],lines:r.lines});S.cur=id;ui.orText='';ui.orOpen=id;ui.last=null;
     const q=r.lines.reduce((a,l)=>a+l.qty,0);log('Order entered','Order '+id+' from '+acctName(g('orAcct'))+': '+r.lines.length+' lines, '+q+' cartons');say('or','ok','Order '+id+' saved: '+new Set(r.lines.map(l=>l.ndc)).size+' products, '+q+' cartons. It is now the order being checked in.'+(nc?'':' No costs were entered.'));const okMsg=ui.msg.or[1];
     return costDrop(ci).then(res=>{if(res==='nosetup')say('or','warn',okMsg+' The costs were NOT saved. Check the internet connection, then enter them on the Costs and value screen.');else if(res==='sealed')say('or','ok',okMsg+' Costs on '+nc+' lines were sent to the managers, who accept them on the Costs and value screen. They cannot be read back here.');else if(res==='saved')say('or','ok',okMsg+' Costs on '+nc+' lines were saved.');render()})},
@@ -1253,9 +1261,11 @@ Object.assign(ACT,{
     say(k,giveFile('Rx Meds Tracker inventory '+day8(now())+'.xlsx',b.bytes,XLSX)?'ok':'bad','Inventory saved to your Downloads folder as an Excel file: '+b.cartons+' cartons on '+b.groups+' lines. It has no costs in it. A manager can save the version with values from the Management screen.')},
   mgInv(){if(!mgrOn())return;const b=invBook(true);if(!b.cartons)return say('mg','bad','Nothing is on hand in the record on this computer yet.');log('Inventory with values saved for Excel','By '+ui.mgrName+', '+b.cartons+' cartons');
     say('mg',giveFile('Rx Meds Tracker inventory with values '+day8(now())+'.xlsx',b.bytes,XLSX)?'ok':'bad','Inventory with values saved to your Downloads folder as an Excel file. Keep it in a finance folder.')},
+  orEdit(el){const o=S.pos.find(x=>x.id===el.dataset.id);if(!o||o.id==='No order entered')return;ui.orEdit=o.id;ui.orOpen=o.id;ui.orText=o.lines.map(l=>fmtNdc(l.ndc)+', '+l.qty+(l.site?', '+siteName(l.site):'')).join('\n');try{document.querySelector('main').scrollTo(0,0);window.scrollTo(0,0)}catch(e){}},
+  orEditCancel(){ui.orEdit=null;ui.orText=''},
   orShow(el){ui.orOpen=ui.orOpen===el.dataset.id?null:el.dataset.id},
   orUse(el){S.cur=el.dataset.id;ui.last=null;say('or','ok','Now checking in order '+el.dataset.id+'.')},
-  orDel(el){const o=S.pos.find(x=>x.id===el.dataset.id);if(!o||poAll(o).length)return say('or','bad','That order has cartons scanned against it and cannot be deleted.');S.pos=S.pos.filter(x=>x!==o);if(S.cur===o.id)S.cur='';log('Order deleted','Order '+o.id);say('or','warn','Order '+o.id+' deleted.')},
+  orDel(el){const o=S.pos.find(x=>x.id===el.dataset.id);if(!o||poAll(o).length)return say('or','bad','That order has cartons scanned against it and cannot be deleted.');if(ui.orEdit===o.id){ui.orEdit=null;ui.orText=''}S.pos=S.pos.filter(x=>x!==o);if(S.cur===o.id)S.cur='';log('Order deleted','Order '+o.id);say('or','warn','Order '+o.id+' deleted.')},
   opSite(el){ui.opSite=el.dataset.site},
   opType(el){ui.opType=el.dataset.type},
   opAdd(){const tg=document.getElementById('opTag');ui.tag='';if(tg&&TAGGED.includes(ui.opType)){const t=String(tg.value||'').trim();if(t&&!tagOk(t))return say('op','bad',TAGMSG);ui.tag=t.toUpperCase()}
@@ -1472,7 +1482,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=15;const BASEBUILD=39;
+const BUILD=16;const BASEBUILD=40;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
