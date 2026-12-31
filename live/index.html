@@ -168,7 +168,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 8 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 9 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -520,7 +520,15 @@ function gudidFind(gtin){if(!/^https?:$/.test(location.protocol)||typeof fetch!=
     const desc=String(d.deviceDescription||'').replace(/\s+/g,' ').trim(),nm=String(d.brandName).replace(/[\u00ae\u2122]/g,'').replace(/\s+/g,' ').trim();
     return {dev:true,ndcText:'',name:nm.slice(0,60),generic:'',pack:[desc.slice(0,70),q>1?'pack of '+q:''].filter(Boolean).join(', ')||'Each',units:1,mfr:String(d.companyName||'').slice(0,50)}}).catch(()=>null)}
 function fdaTry(){const x=ui.newItem;if(!x||x.fda!==undefined)return;x.fda='wait';
-  (x.ndc10?fdaFind(x.ndc10):Promise.resolve(null)).then(e=>e?fdaItem(e):(x.qtyMode?gudidFind(x.gtin):null)).then(f=>{if(ui.newItem!==x)return;x.fda=f||null;render()},()=>{if(ui.newItem===x){x.fda=null;render()}})}
+  (x.ndc10?fdaFind(x.ndc10):Promise.resolve(null)).then(e=>e?fdaItem(e):(x.qtyMode?gudidFind(x.gtin):null)).then(f=>{if(ui.newItem!==x)return;x.fda=f||null;if(f&&fdaAuto(x,f)){save();rxSave()}render()},()=>{if(ui.newItem===x){x.fda=null;render()}})}
+// A product the FDA list knows is added straight away and the carton is checked in, with no extra click. Anything the list does not know still asks.
+function fdaAuto(x,f){try{const note=nm=>{Object.keys(ui.msg).forEach(k=>{if(ui.msg[k]&&ui.msg[k][0]!=='bad')ui.msg[k]=[ui.msg[k][0],'New product, found in the FDA list and added: '+nm+'. '+ui.msg[k][1]]})};
+    if(f.dev){if(!x.qtyMode)return false;ACT.supAdd();note(f.name);return true}
+    const ndc=ndc11From(f.ndcText,x.ndc10);if(!ndc||ITEM[ndc]||!f.name||!f.pack)return false;
+    const base={ndc,product:f.name,pack:f.pack,mg:0,hcpcs:'',bu:'',units:f.units||1,home:ui.mode==='pharmacy'?'pharmacy':'clinic',mfr:f.mfr,fda:true};addItem(Object.assign({},base));S.custom=(S.custom||[]).concat([base]);
+    log('Product added to item list',f.name+' '+f.pack+', NDC '+fmtNdc(ndc)+', '+base.units+' in a carton, from the FDA drug list');ui.newItem=null;ui.msg={};
+    if(x.from==='op')openScan(x.raw);else if(ui.mode==='pharmacy'){rxLog('Product added to item list',f.name+' '+f.pack+', NDC '+fmtNdc(ndc)+', from the FDA drug list');rxReceive(x.raw)}else receive(x.raw);
+    note(f.name+' '+f.pack);return true}catch(e){return false}}
 // ---------- pharmacy count by quantity: for anything with no serial number (supplies, striped barcodes) ----------
 const rxOpen=p=>p.partN!=null||!!p.part, rxPartOf=p=>p.partN!=null?(p.partOf>0?Math.min(1,p.partN/p.partOf):0):(p.part||0), rxFull=p=>p.qty!=null?p.qty:(rxOpen(p)?0:1), rxEq=p=>rxFull(p)+rxPartOf(p), PARTTXT={0.25:'a quarter',0.5:'half',0.75:'three quarters'};
 const partTxt=p=>p.partN!=null?p.partN+' of '+p.partOf+' left, exact count':'about '+PARTTXT[p.part]+' left';
@@ -1381,7 +1389,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=8;const BASEBUILD=34;
+const BUILD=9;const BASEBUILD=35;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
