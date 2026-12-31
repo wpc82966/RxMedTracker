@@ -171,7 +171,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 21 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 22 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
@@ -894,8 +894,8 @@ function makeXlsx(sheets){const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;
 // ---------- inventory workbook: what is on hand now, by location, laid out like the year end count sheet ----------
 const ENTITY=s=>s==='TA'?'TADC':'CFRC';
 function invBook(withCost){
-  const on=S.packages.filter(p=>p.status==='In stock'||p.status==='Awaiting check in').map(p=>({p,q:1,loc:siteName(p.site),ent:ENTITY(p.site),own:isBB(p)?'Owned (purchased)':p.source+' (not owned)',type:p.source,st:p.status==='In stock'?'On hand':'In transit from Orange City',cost:withCost?costOf(p):null,bb:isBB(p)}))
-    .concat(RX.packages.filter(p=>p.status==='Received').map(p=>p.hold?{p,q:rxEq(p),loc:'JoseyKay Pharmacy',ent:'JoseyKay',own:'Patient Supply (not owned)',type:'Patient Supply, held for pick up or delivery',st:'On hand',cost:null,bb:false}:{p,q:rxEq(p),loc:'JoseyKay Pharmacy',ent:'JoseyKay',own:'Owned (purchased)',type:'Pharmacy stock',st:'On hand',cost:withCost&&COST.ndc[p.ndc]!=null?COST.ndc[p.ndc]:null,bb:true}));
+  const on=S.packages.filter(p=>p.status==='In stock'||p.status==='Awaiting check in').map(p=>({p,q:1,loc:siteName(p.site),ent:ENTITY(p.site),own:isBB(p)?'Owned (purchased)':p.source+' (not owned)',type:p.source,st:p.status==='In stock'?'On hand':'In transit from Orange City',cost:withCost?liveCostOf(p):null,bb:isBB(p)}))
+    .concat(RX.packages.filter(p=>p.status==='Received').map(p=>p.hold?{p,q:rxEq(p),loc:'JoseyKay Pharmacy',ent:'JoseyKay',own:'Patient Supply (not owned)',type:'Patient Supply, held for pick up or delivery',st:'On hand',cost:null,bb:false}:{p,q:rxEq(p),loc:'JoseyKay Pharmacy',ent:'JoseyKay',own:'Owned (purchased)',type:'Pharmacy stock',st:'On hand',cost:withCost?liveRxCost(p.ndc):null,bb:true}));
   const ncol=p=>/^\d{11}$/.test(p.ndc)?p.ndc:'Barcode '+(ITEM[p.ndc].gtin||''),nm=p=>ITEM[p.ndc].product+' '+ITEM[p.ndc].pack, key=e=>[e.loc,nm(e.p),e.p.ndc,e.p.lot,e.type,e.st].join('|');
   const gs=group(on.slice().sort((a,b)=>key(a).localeCompare(key(b))),key);
   const h1=['Location','Entity','NDC (11 digits)','Drug name / strength','Ownership','Stock type','Unit of measure','Qty on hand (cartons)','Units inside those cartons','Lot','Expiration','Status'].concat(withCost?['Average cost per carton','Extended value','Cartons with no cost on file']:[]);
@@ -905,7 +905,7 @@ function invBook(withCost){
   else if(gs.length)r1.push(['','','',{b:'Total'},'','','',{f:'SUM(H2:H'+(gs.length+1)+')'}]);
   const h2=['Location','Entity','NDC (11 digits)','Drug name / strength','Lot','Expiration','Serial','Stock type','Tag','Status','Units inside','Received','Checked in at clinic','Purchase order or count name','Received from','Manifest','Typed by hand','Quantity'].concat(withCost?['Cost of this line']:[]);
   const r2=[h2];on.slice().sort((a,b)=>(key(a)+a.p.serial).localeCompare(key(b)+b.p.serial)).forEach(e=>{const p=e.p;r2.push([e.loc,e.ent,ncol(p),nm(p),p.lot,p.exp?{d:p.exp}:'',p.noSerial?'':p.serial,e.type,p.tag||'',e.st,p.units||ITEM[p.ndc].units||1,{d:p.received},p.checked?{d:p.checked}:'',p.po||'',acctName(p.acct),p.man||'',p.manual?'Yes':'',Math.round(e.q*100)/100].concat(withCost?[e.cost!=null?{m:e.cost*e.q}:'']:[]))});
-  const r3=[[{b:'Rx Meds Tracker inventory'}],['Saved '+fmtDT(now())+' from test build '+BUILD+'.'],[withCost?'This file includes cost. Keep it in a finance folder.':'This file has no costs or prices in it.'],['No patient information is in this file.'],[''],
+  const r3=[[{b:'Rx Meds Tracker inventory'}],['Saved '+fmtDT(now())+' from shared version '+BUILD+'.'],[withCost?'This file includes cost. Keep it in a finance folder.':'This file has no costs or prices in it.'],['No patient information is in this file.'],[''],
    [{b:'What is in it'}],['Inventory count: one row for each location, product, lot and stock type, with the number of cartons.'],['Cartons: one row for every carton, with its serial number.'],
    ['Only cartons on hand or in transit to a clinic are listed. Used, wasted, returned and recalled cartons are left out.'],['Drug the clinic did not buy (white bag, patient supplied, manufacturer supplied, sample) is listed but carries no value.'],[''],
    [{b:'Before combining files from more than one computer'}],['Each computer keeps its own record. The Orange City computer also lists cartons it sent to other clinics.'],['To avoid counting a carton twice, combine the Cartons tabs and remove rows that repeat the same NDC and serial.']];
@@ -1530,7 +1530,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=21;const BASEBUILD=45;
+const BUILD=22;const BASEBUILD=45;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1753,6 +1753,8 @@ SHARED.push('manage');
 const isMgr=()=>LIVE.role==='manager';
 const COSTENT={CFRC:'Clinics',TADC:'TADC, its own purchases',JoseyKay:'JoseyKay Pharmacy'};
 const costEnt=p=>p.owner==='TADC'?'TADC':'CFRC';
+const liveCostOf=p=>{if(!isBB(p))return null;const c=LIVE.cost.map.get(costEnt(p)+'|'+p.ndc);return c==null?null:c*pkFrac(p)};
+const liveRxCost=n=>{const c=LIVE.cost.map.get('JoseyKay|'+n);return c==null?null:c};
 const pkFrac=p=>{const U=ITEM[p.ndc]?ITEM[p.ndc].units:1;return p.units&&p.units<U?p.units/U:1};
 function costLines(){   // every line the organization owns: clinic buy and bill stock, and pharmacy stock that is not held for a patient
   const C=LIVE.cost.map,one=(ent,ndc)=>C.has(ent+'|'+ndc)?C.get(ent+'|'+ndc):null;
@@ -1766,7 +1768,7 @@ async function liveCostLoad(){const C=LIVE.cost;if(C.loading)return;C.loading=tr
   C.loaded=true;C.loading=false;if(cur()==='manage')render()}
 const cMsg=()=>{const m=LIVE.cost.msg;return m?`<div class="msg ${m[0]}" role="status">${esc(m[1])}</div>`:''};
 const qn=q=>String(Math.round(q*100)/100);
-V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h1>${t}</h1><p class="sub">${s}</p></div><div class="btns"><button data-act="lcReload">Reload costs</button></div></div>`;
+V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h1>${t}</h1><p class="sub">${s}</p></div><div class="btns">${isMgr()&&canDL()?'<button class="pri" data-act="lcInv">Save inventory with values for Excel</button>':''}<button data-act="lcReload">Reload costs</button></div></div>`;
   if(!C.loaded){liveCostLoad();return '<div class="head"><div class="grow"><h1>Costs and value</h1></div></div><div class="card"><p class="note">Loading...</p></div>'}
   const lines=costLines(),byKey=group(lines.slice().sort((a,b)=>(a.ent+a.ndc).localeCompare(b.ent+b.ndc)),l=>l.ent+'|'+l.ndc).map(g=>({key:g[0].ent+'|'+g[0].ndc,ent:g[0].ent,ndc:g[0].ndc,q:g.reduce((a,l)=>a+l.q,0),c:g[0].c,v:g.reduce((a,l)=>a+(l.v||0),0)}));
   const nm=k=>iname(k.slice(k.indexOf('|')+1))+' <span class="mono" style="color:var(--mut)">'+esc(fmtNdc(k.slice(k.indexOf('|')+1)))+'</span>';
@@ -1785,6 +1787,8 @@ V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h
   ${ents.map(e=>{const r=rowsFor(e);return r.length?`<div class="card"><h2>${esc(COSTENT[e])}: cost of one package</h2><div class="tw"><table><tr><th>Product</th><th class="n">In stock</th><th>Cost of one package</th><th class="n">Value at cost</th></tr>${r.map(k=>`<tr><td>${nm(k.key)}${k.c==null?' <span class="chip warn">No cost</span>':''}</td><td class="n">${k.q?qn(k.q):''}</td><td><input data-lccost="${esc(k.key)}" inputmode="decimal" style="width:130px;min-height:36px" value="${k.c==null?'':k.c.toFixed(2)}"></td><td class="n">${k.q&&k.c!=null?money(k.v):''}</td></tr>`).join('')}</table></div></div>`:''}).join('')}
   <div class="card"><div class="btns"><button class="pri" data-act="lcSave">Save cost changes</button></div><p class="note" style="margin-top:10px">Change a cost and click Save. Clear a box to take that cost off file. Every change is recorded with your name.</p></div>`};
 const lcNum=t=>{const s=String(t||'').trim().replace(/[$,\s]/g,'');if(s==='')return null;const v=+s;return isFinite(v)&&v>=0&&v<1e8?Math.round(v*100)/100:NaN};
+ACT.lcInv=()=>{const C=LIVE.cost;if(!isMgr()||!C.loaded)return;const b=invBook(true);if(!b.cartons){C.msg=['bad','Nothing is on hand in the shared record yet.'];return}
+  log('Inventory with values saved for Excel','By '+LIVE.name+', '+b.cartons+' cartons');C.msg=giveFile('Rx Meds Tracker inventory with values '+day8(now())+'.xlsx',b.bytes,XLSX)?['ok','Saved to your Downloads folder as an Excel file: '+b.cartons+' cartons on '+b.groups+' lines, every location and the pharmacy, with cost and value. It includes cost, so keep it in a finance folder.']:['bad','The file could not be saved.']};
 ACT.lcReload=()=>{LIVE.cost.msg=null;LIVE.cost.loaded=false};
 ACT.lcSave=()=>{const C=LIVE.cost;if(!isMgr())return;const up=[],del=[];let bad=0;
   document.querySelectorAll('#view input[data-lccost]').forEach(el=>{const k=el.dataset.lccost,v=lcNum(el.value),was=C.map.has(k)?C.map.get(k):null;if(Number.isNaN(v)){bad++;return}if(v===null){if(was!=null)del.push(k)}else if(v!==was)up.push({key:k,cost:v})});
