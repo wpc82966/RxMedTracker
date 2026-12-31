@@ -52,6 +52,7 @@ button.pri,a.btn.pri{background:var(--nav);color:#fff;border-color:var(--nav);fo
 button.sm{min-height:34px;padding:0 10px;font-size:13px}
 button:disabled{opacity:.45;cursor:default}
 .tw{overflow-x:auto}
+.tw.topbar,.tw.topbar>table{transform:rotateX(180deg)}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:8px 9px;border-bottom:1px solid #e6ebf2;vertical-align:middle;white-space:nowrap}
 th{font-size:12.5px;color:var(--muted);font-weight:700}
@@ -136,7 +137,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
   .tiles .tile{flex:1 1 42%;min-width:0}
   .facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
-@media print{aside,#upd,.btns,.scanbox,.cols,.strip,button,.noprint{display:none!important}main{padding:0}body,html{background:#fff}.card,.tile{border-color:#999}.sheet{border:0!important;padding:0!important}.sheet table{font-size:11px}.sheet th,.sheet td{padding:4px 6px;white-space:normal}}
+@media print{.tw.topbar,.tw.topbar>table{transform:none}aside,#upd,.btns,.scanbox,.cols,.strip,button,.noprint{display:none!important}main{padding:0}body,html{background:#fff}.card,.tile{border-color:#999}.sheet{border:0!important;padding:0!important}.sheet table{font-size:11px}.sheet th,.sheet td{padding:4px 6px;white-space:normal}}
 .sheet h2{font-size:22px}.sheet .facts b{white-space:normal}.sign{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:28px}.sign div{border-top:1px solid #14233b;padding-top:6px;font-size:13px;color:var(--ink2)}
 .cols{font-size:14px}
 .cols summary{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-weight:600;cursor:pointer;list-style:none}
@@ -168,7 +169,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 17 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 18 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -1128,7 +1129,7 @@ V.recall=()=>{
   <div class="row"><label>Lot number<input id="rcLot" value="${esc(ui.recallLot||'')}" placeholder="Try 334817"></label><button class="pri" data-act="rcGo">Search</button>${hit.some(p=>p.status==='In stock')?`<button data-act="rcPull">Mark the in stock packages as Recalled</button>`:''}</div>${msg('rc')}
   ${q?`<div class="tw" style="margin-top:10px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Clinic</th><th>Status</th><th>Received at Orange City</th><th>Checked in at clinic</th><th>Purchase order</th><th>Received from</th><th>Manufacturer</th></tr>${hit.map(p=>`<tr><td>${pname(p)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${siteChip(p.site)}</td><td>${statChip(p.status)}</td><td>${recvD(p)}</td><td>${chkD(p)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td><td>${esc(ITEM[p.ndc].mfr)}</td></tr>`).join('')||'<tr><td colspan="11">No package with that lot has ever been received.</td></tr>'}</table></div>`:''}</div>`};
 
-V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Clinic products come from the buy and bill lines on the Distributor Master. Pharmacy products are every NDC with five or more pharmacy fills in the twelve months, with the package text as filed on the claim. Usual home decides when the app asks which stock a carton belongs to. Billing units per package still need checking against the NDC Conversion Table.</p><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>Package</th><th>NDC</th><th>Usual home</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr><td>${esc(i.product)}${i.custom?" <span class=\"chip info\">Added in testing</span>":""}</td><td>${esc(i.mfr)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td>${HOMETXT[i.home]}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
+V.items=()=>`<div class="card"><h2>Item list</h2><p class="note">Clinic products come from the buy and bill lines on the Distributor Master. Pharmacy products are every NDC with five or more pharmacy fills in the twelve months, with the package text as filed on the claim. Usual home decides when the app asks which stock a carton belongs to. Billing units per package still need checking against the NDC Conversion Table.</p><div class="row" style="margin-bottom:12px"><label style="flex:1 1 320px">Find a product<input id="itFind" type="search" autocomplete="off" placeholder="Type part of a name, a maker, or an NDC" value="${esc(ui.itFind||'')}"></label><span class="chip" id="itCount"></span></div><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>Package</th><th>NDC</th><th>Usual home</th><th>HCPCS</th><th class="n">Billing units per package</th></tr>${ITEMS.map(i=>`<tr data-it="${esc((i.product+' '+(i.generic||'')+' '+i.mfr+' '+i.pack+' '+i.ndc+' '+fmtNdc(i.ndc)+' '+(i.hcpcs||'')).toLowerCase())}"><td>${esc(i.product)}${i.custom?" <span class=\"chip info\">Added in testing</span>":""}</td><td>${esc(i.mfr)}</td><td>${esc(i.pack)}</td><td class="mono">${fmtNdc(i.ndc)}</td><td>${HOMETXT[i.home]}</td><td class="mono">${i.hcpcs}</td><td class="n">${i.bu}</td></tr>`).join('')}</table></div></div>
  <div class="card"><h2>Purchasing accounts</h2><p class="note">Every package carries the account it was bought on, so stock bought on different accounts stays apart and a change of account shows up package by package.</p><div class="tw"><table><tr><th>Account</th><th>Set up</th></tr>${ACCTS.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.b340==='Yes'?'<span class="chip ok">Yes</span>':'<span class="chip warn">'+a.b340+'</span>'}</td></tr>`).join('')}</table></div></div>`;
 
 V.log=()=>`<div class="card"><h2>Activity log</h2><p class="note">Every action is recorded with the time and the site it was done from. The working app will record the signed in user.</p><div class="tw"><table><tr><th>When</th><th>From</th><th>Action</th><th>Detail</th></tr>${S.log.slice(0,200).map(l=>`<tr><td>${fmtDT(l.t)}</td><td>${esc(l.who)}</td><td>${esc(l.act)}</td><td class="w">${esc(l.det)}</td></tr>`).join('')}</table></div></div>`;
@@ -1427,7 +1428,13 @@ function colTools(v){
   d.innerHTML=`<summary>Columns${hid.length?', '+hid.length+' hidden':''}</summary><div class="colbox" role="group" aria-label="Columns to show">${labels.slice(1).map(l=>`<label><input type="checkbox" data-col="${esc(l)}" ${hid.includes(l)?'':'checked'}> ${esc(l)}</label>`).join('')}<button class="sm" data-colset="all">Show all</button><button class="sm" data-colset="usual">Usual set</button></div>`;
   d.addEventListener('toggle',()=>{ui.colsOpen=d.open?v:null});
   (tabs[0].closest('.tw')||tabs[0]).before(d);
+  tabs.forEach(t=>{const w=t.closest('.tw');if(w)w.classList.add('topbar')});   // wide tables: the sideways scroll bar sits above the rows, not under the last one
 }
+// ---------- item list search ----------
+function itFilter(){const rows=document.querySelectorAll('#view tr[data-it]');if(!rows.length)return;const q=String(ui.itFind||'').trim().toLowerCase(),qd=q.replace(/[^0-9]/g,''),words=q.split(/\s+/).filter(Boolean);let n=0;
+  rows.forEach(r=>{const t=r.dataset.it||'',hit=!q||words.every(w=>t.includes(w))||(qd.length>=4&&/^[0-9\- ]+$/.test(q)&&t.replace(/[^0-9]/g,'').includes(qd));r.hidden=!hit;if(hit)n++});
+  const c=document.getElementById('itCount');if(c)c.textContent=q?n+' of '+rows.length+' shown':rows.length+' products'}
+addEventListener('input',e=>{if(e.target&&e.target.id==='itFind'){ui.itFind=e.target.value;itFilter()}});
 // ---------- shell ----------
 const VIEWS=Object.keys(V);
 const SHARED=['items','scanner','backup'];
@@ -1443,7 +1450,7 @@ function render(){
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
   document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',staff:'Staff',manage:'Costs and value',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
-  colTools(v);
+  colTools(v);if(v==='items')itFilter();
   const ask=document.querySelector('#view [role=alertdialog]');if(ask){try{ask.scrollIntoView({block:'center'});ask.querySelector('button').focus({preventScroll:true})}catch(e){}return}
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
   document.getElementById('resetBtn').textContent=ui.confirmReset?'Click again to confirm':ui.mode==='pharmacy'?'Erase pharmacy data':'Erase clinic data';
@@ -1484,7 +1491,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=17;const BASEBUILD=41;
+const BUILD=18;const BASEBUILD=42;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
