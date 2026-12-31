@@ -163,7 +163,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v35</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v36</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -1340,6 +1340,9 @@ const VIEWS=Object.keys(V);
 const SHARED=['items','scanner','backup'];
 function cur(){const h=location.hash.replace('#','');return VIEWS.includes(h)?h:(ui.mode==='pharmacy'?'rxin':'overview')}
 function render(){
+  // remember where this person is working across a reload, so a new version never quietly moves them back to Orange City
+  if(!ui._kept){ui._kept=true;try{const k=JSON.parse(localStorage.getItem('rxmt_where_v1')||'null');if(k){['site','dest','opSite','countSite'].forEach(f=>{if(SITE[k[f]])ui[f]=k[f]});if(TYPES.includes(k.opType))ui.opType=k.opType;if(TYPES.includes(k.stype))ui.stype=k.stype;const ss=document.getElementById('siteSel');if(ss)ss.value=ui.site}}catch(e){}}
+  try{localStorage.setItem('rxmt_where_v1',JSON.stringify({site:ui.site,dest:ui.dest,opSite:ui.opSite,countSite:ui.countSite,opType:ui.opType,stype:ui.stype}))}catch(e){}
   const v=cur();if(v!=='manage'&&(ui.mgr||MK))costLock();if(!SHARED.includes(v))ui.mode=v.startsWith('rx')?'pharmacy':'clinic';try{localStorage.setItem('rxmt_mode',ui.mode)}catch(e){}
   const ph=ui.mode==='pharmacy';document.getElementById('nav').hidden=ph;document.getElementById('navRx').hidden=!ph;[['siteLab',!ph],['rxLab',ph]].forEach(([id,on])=>{const e=document.getElementById(id);if(e&&e.style)e.style.display=on?'':'none'});
   document.getElementById('modeClinic').className=ph?'':'on';document.getElementById('modePharm').className=ph?'on':'';document.getElementById('modeClinic').setAttribute('aria-pressed',!ph);document.getElementById('modePharm').setAttribute('aria-pressed',ph);
@@ -1369,6 +1372,9 @@ const isGS=e=>(e.ctrlKey&&(e.key===']'||e.code==='BracketRight'))||e.key==='\x1d
 function putGS(el){const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+'\x1d'+el.value.slice(b);try{el.setSelectionRange(a+1,a+1)}catch(x){}}
 let burst={id:'',t0:0,last:0,n:0,timer:0}, scRec=null, scTimer=0;
 function scDone(){if(!scRec)return;const el=document.getElementById('scTest');const r=scRec;scRec=null;r.text=el?el.value:r.keys.map(k=>k.gs?'\x1d':k.ch||'').join('');r.ms=Math.round(r.last-r.t0);ui.sc=r;if(cur()==='scanner')render()}
+// A scan made while the cursor is nowhere (after a reload, or after clicking a blank part of the page) goes into the scan box instead of being lost.
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1)return;const a=document.activeElement;if(a&&a!==document.body&&a.tagName!=='HTML'&&a.tagName!=='A'&&a.tagName!=='BUTTON')return;
+  const g=document.getElementById('gate');if(g&&!g.hidden)return;const f=document.querySelector('#view input.scan');if(f&&!f.disabled)f.focus({preventScroll:true})},true);
 document.getElementById('view').addEventListener('keydown',e=>{const el=e.target;if(!el.classList||!el.classList.contains('scan'))return;
   if(el.id==='scTest'){const t=performance.now();if(!scRec){scRec={keys:[],t0:t,last:t,n:0,gs:false,gsHow:'',enter:false};el.value=''}scRec.last=t;clearTimeout(scTimer);scTimer=setTimeout(scDone,500);
     if(isGS(e)){e.preventDefault();putGS(el);scRec.gs=true;scRec.gsHow=e.ctrlKey?'as Ctrl+]':'as character 29';scRec.keys.push({gs:1});scRec.n++;return}
@@ -1380,7 +1386,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=35;
+const BUILD=36;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
