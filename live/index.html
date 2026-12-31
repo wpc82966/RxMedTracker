@@ -171,7 +171,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 23 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 24 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
@@ -1540,7 +1540,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=23;const BASEBUILD=46;
+const BUILD=24;const BASEBUILD=46;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1672,9 +1672,9 @@ async function liveEnter(session){if(LIVE.entering||LIVE.ready)return;LIVE.enter
     if(!st||!st.active){LIVE.entering=false;liveGate(`<div class="msg bad">${esc(LIVE.me)} is not on the staff list for this app. Ask Bill Curry to add you.</div><div class="btns" style="margin-top:14px"><button id="gOut">Sign out</button></div>`);document.getElementById('gOut').onclick=()=>LIVE.sb.auth.signOut();return}
     LIVE.name=st.full_name;LIVE.role=st.role;LIVE.home=st.home_site||'';await liveLoad();LIVE.ready=true;liveSubscribe();
     try{ui.mode=localStorage.getItem('rxlive_mode')==='pharmacy'?'pharmacy':'clinic'}catch(e){}if(!SITE[ui.site])ui.site='OC';if(!SITE[ui.dest])ui.dest='WG';if(LIVE.home==='RX')ui.mode='pharmacy';else if(SITE[LIVE.home]){ui.site=LIVE.home;if(ui.dest===ui.site)ui.dest=ui.site==='WG'?'LM':'WG'}document.getElementById('siteSel').value=ui.site;
-    const who=document.getElementById('liveWho');if(who){who.hidden=false;who.innerHTML='Signed in as <b>'+esc(LIVE.name)+'</b>'+(LIVE.role==='manager'?' (manager)':'')+' <button class="sm" id="liveOut" style="margin-top:6px">Sign out</button>';document.getElementById('liveOut').onclick=()=>{if(LIVE.pending&&!confirmLeave())return;LIVE.sb.auth.signOut()}}
+    const who=document.getElementById('liveWho');if(who){who.hidden=false;who.innerHTML='Signed in as <b>'+esc(LIVE.name)+'</b>'+(LIVE.role==='admin'?' (admin)':LIVE.role==='manager'?' (manager)':'')+' <button class="sm" id="liveOut" style="margin-top:6px">Sign out</button>';document.getElementById('liveOut').onclick=()=>{if(LIVE.pending&&!confirmLeave())return;LIVE.sb.auth.signOut()}}
     render();let skip=false;try{skip=sessionStorage.getItem('rxlive_pwskip')==='1'}catch(e){}
-    if(LIVE.role!=='manager')document.querySelectorAll('a[href="#staff"]').forEach(a=>a.remove());const np=document.getElementById('navPick');if(np)np.dataset.for='';render();
+    if(LIVE.role!=='admin')document.querySelectorAll('a[href="#staff"]').forEach(a=>a.remove());const np=document.getElementById('navPick');if(np)np.dataset.for='';render();
     if(LIVE.forcePw)livePasswordScreen();else if(liveNeedWhere())liveWhereScreen();else{liveGate('');try{const f=document.querySelector('#view input.scan');if(f)f.focus({preventScroll:true})}catch(e){}}}
   catch(e){LIVE.entering=false;liveGate(`<div class="msg bad">The shared record could not be loaded: ${esc(e&&e.message||String(e))}. Check the internet connection and refresh the page.</div>`)}}
 // People with no home clinic move around, so the app asks where they are once a day instead of trusting what the computer was last set to.
@@ -1709,10 +1709,10 @@ async function liveStaffLoad(){const st=LIVE.st;try{const a=await LIVE.sb.from('
   catch(e){st.rows=st.rows||[];st.msg=['bad','The staff list could not be loaded: '+(e&&e.message||e)]}
   if(cur()==='staff')render()}
 async function liveStaffSet(email,change,done){const st=LIVE.st;st.busy=email;st.link=null;const {error}=await LIVE.sb.from('staff').update(change).eq('email',email);st.busy='';
-  st.msg=error?['bad',/at least one active manager/.test(error.message||'')?'There must always be at least one active manager, so this change was not made.':'That change could not be saved: '+error.message]:['ok',done];await liveStaffLoad()}
+  st.msg=error?['bad',/at least one active (manager|admin)/.test(error.message||'')?'There must always be at least one active admin, so this change was not made.':'That change could not be saved: '+error.message]:['ok',done];await liveStaffLoad()}
 function stState(r){const u=LIVE.st.status[r.email];if(!r.active)return ['Switched off','z'];if(u&&u.last_sign_in_at)return ['Signed in, last on '+stDay(u.last_sign_in_at),'ok'];
   if(r.invited_at)return ['Invite made '+stDay(r.invited_at)+', not signed in yet','warn'];if(u)return ['Has a sign in, not used yet','warn'];return ['Not invited','z']}
-V.staff=()=>{if(LIVE.role!=='manager')return '<div class="head"><div class="grow"><h1>Staff</h1></div></div><div class="card"><p class="note">Only a manager can open this screen.</p></div>';
+V.staff=()=>{if(LIVE.role!=='admin')return '<div class="head"><div class="grow"><h1>Staff</h1></div></div><div class="card"><p class="note">Only an admin can open this screen.</p></div>';
   const st=LIVE.st;if(!st.rows){liveStaffLoad();return '<div class="head"><div class="grow"><h1>Staff</h1></div></div><div class="card"><p class="note">Loading the staff list...</p></div>'}
   const L=st.link,base=location.origin+location.pathname;
   return `<div class="head"><div class="grow"><h1>Staff</h1><p class="sub">Set each person's permission first. Nobody is emailed until you click Make invite beside their name and send it yourself.</p></div></div>
@@ -1723,13 +1723,13 @@ V.staff=()=>{if(LIVE.role!=='manager')return '<div class="head"><div class="grow
     <label style="margin-top:12px">Invite link<input readonly value="${esc(L.url)}" style="width:100%" onfocus="this.select()"></label></div>`:''}
   <div class="card"><h2>People</h2><div class="tw"><table><tr><th>Name</th><th>Permission</th><th>Usually works at</th><th>Status</th><th></th></tr>
   ${st.rows.map(r=>{const s=stState(r),me=r.email===LIVE.me,has=!!LIVE.st.status[r.email];return `<tr${r.active?'':' style="color:#5f6e85"'}><td><b>${esc(r.full_name)}</b>${me?' (you)':''}<div style="font-size:13px;color:#55657d">${esc(r.email)}</div></td>
-    <td><select data-staffrole="${esc(r.email)}" aria-label="Permission for ${esc(r.full_name)}"${st.busy?' disabled':''}><option value="staff"${r.role==='staff'?' selected':''}>Staff</option><option value="manager"${r.role==='manager'?' selected':''}>Manager</option></select></td>
+    <td><select data-staffrole="${esc(r.email)}" aria-label="Permission for ${esc(r.full_name)}"${st.busy?' disabled':''}>${ROLES.map(x=>`<option value="${x}"${r.role===x?' selected':''}>${ROLENAME[x]}</option>`).join('')}</select></td>
     <td><select data-staffhome="${esc(r.email)}" aria-label="Usual location for ${esc(r.full_name)}"${st.busy?' disabled':''}><option value="">Moves around: ask at sign in</option>${SITES.map(x=>`<option value="${x.id}"${r.home_site===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="RX"${r.home_site==='RX'?' selected':''}>JoseyKay Pharmacy</option></select></td>
     <td>${esc(s[0])}</td><td><div class="btns" style="margin:0;flex-wrap:nowrap">${r.active?`<button class="sm" data-act="staffInvite" data-e="${esc(r.email)}"${st.busy?' disabled':''}>${st.busy===r.email?'Working...':has||r.invited_at?'Make a new link':'Make invite'}</button>`:''}<button class="sm" data-act="staffFlip" data-e="${esc(r.email)}"${st.busy||me?' disabled':''}>${r.active?'Switch off':'Switch on'}</button></div></td></tr>`}).join('')}
   </table></div>
-  <p class="note"><b>Staff</b> can scan, check in, count and record use at any location, and cannot see costs. <b>Manager</b> can do all of that and can also see costs and the audit trail and open this screen. Switching a person off blocks their sign in straight away and keeps their history.</p></div>
+  <p class="note"><b>Staff</b> can scan, check in, transfer, count and check out at any location, and cannot see costs. <b>Manager</b> can do all of that and can also see and change costs, inventory value and the file with values. <b>Admin</b> can do everything a manager can, and is the only one who can open this screen: add people, set permissions, make invites and switch people off. Switching a person off blocks their sign in straight away and keeps their history.</p></div>
   <div class="card"><h2>Add a person</h2><div class="row" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end"><label>Full name<input id="stName" autocomplete="off"></label><label>Work email<input id="stEmail" type="email" autocomplete="off"></label>
-    <label>Permission<select id="stRole"><option value="staff">Staff</option><option value="manager">Manager</option></select></label><button class="pri" data-act="staffAdd">Add to the list</button></div><p class="note">Adding a person does not email them. Make their invite when you are ready.</p></div>`};
+    <label>Permission<select id="stRole"><option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label><button class="pri" data-act="staffAdd">Add to the list</button></div><p class="note">Adding a person does not email them. Make their invite when you are ready.</p></div>`};
 ACT.staffInvite=b=>{const st=LIVE.st,email=b.dataset.e,r=(st.rows||[]).find(x=>x.email===email);if(!r||st.busy)return;st.busy=email;st.msg=null;st.link=null;
   (async()=>{try{const {data,error}=await LIVE.sb.functions.invoke('staff-invite',{body:{email}});let msg=error&&error.message;if(error&&error.context&&error.context.json){try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(e){}}
       if(error||!data||!data.token_hash)st.msg=['bad','The invite could not be made: '+(msg||(data&&data.error)||'no link came back')+'.'];
@@ -1748,19 +1748,22 @@ ACT.staffMail=()=>{const st=LIVE.st,L=st.link;if(!L)return;const m=stInvite(L),t
 ACT.staffCopy=()=>{const st=LIVE.st;if(!st.link)return;try{navigator.clipboard.writeText(st.link.url).then(()=>{st.msg=['ok','Link copied. Paste it into a message to '+st.link.name+'.'];render()},()=>{st.msg=['warn','Could not copy. Click in the Invite link box and copy it from there.'];render()})}catch(e){st.msg=['warn','Could not copy. Click in the Invite link box and copy it from there.']}};
 ACT.staffDone=()=>{LIVE.st.link=null;LIVE.st.msg=null};
 ACT.staffFlip=b=>{const r=(LIVE.st.rows||[]).find(x=>x.email===b.dataset.e);if(!r||r.email===LIVE.me)return;liveStaffSet(r.email,{active:!r.active},r.full_name+(r.active?' is switched off and can no longer sign in.':' is switched on.'))};
-ACT.staffAdd=()=>{const st=LIVE.st,name=String(document.getElementById('stName').value||'').trim().replace(/\s+/g,' '),email=String(document.getElementById('stEmail').value||'').trim().toLowerCase(),role=document.getElementById('stRole').value==='manager'?'manager':'staff';
+ACT.staffAdd=()=>{const st=LIVE.st,name=String(document.getElementById('stName').value||'').trim().replace(/\s+/g,' '),email=String(document.getElementById('stEmail').value||'').trim().toLowerCase(),role=roleOk(document.getElementById('stRole').value);
   if(name.length<2){st.msg=['bad','Type the person\'s full name.'];return}if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){st.msg=['bad','Type the person\'s work email address.'];return}
   if((st.rows||[]).some(r=>r.email===email)){st.msg=['bad','That email is already on the list.'];return}
   st.busy=email;(async()=>{const {error}=await LIVE.sb.from('staff').insert({email,full_name:name,role});st.busy='';st.msg=error?['bad','That person could not be added: '+error.message]:['ok',name+' is on the list. No email was sent. Make their invite when you are ready.'];await liveStaffLoad()})()};
 document.getElementById('view').addEventListener('change',e=>{const hs=e.target&&e.target.closest&&e.target.closest('[data-staffhome]');if(hs){const r=(LIVE.st.rows||[]).find(x=>x.email===hs.dataset.staffhome);if(r&&(r.home_site||'')!==hs.value)liveStaffSet(r.email,{home_site:hs.value},hs.value?r.full_name+' now starts at '+(hs.value==='RX'?'JoseyKay Pharmacy':siteName(hs.value))+' at sign in.':r.full_name+' will be asked where they are working at sign in.');return}
   const el=e.target&&e.target.closest&&e.target.closest('[data-staffrole]');if(!el)return;const r=(LIVE.st.rows||[]).find(x=>x.email===el.dataset.staffrole);if(!r||r.role===el.value)return;
-  liveStaffSet(r.email,{role:el.value==='manager'?'manager':'staff'},r.full_name+' is now '+(el.value==='manager'?'a manager.':'staff.'))});
+  const nr=roleOk(el.value);liveStaffSet(r.email,{role:nr},r.full_name+' is now '+(nr==='admin'?'an admin.':nr==='manager'?'a manager.':'staff.'))});
 // ---------- costs and inventory value: kept in the shared database, readable by managers only ----------
 // One cost for each owner and product: CFRC (the clinics), JoseyKay (the pharmacy), TADC (stock TADC bought on its own account).
 // Staff can never read a cost. They can send one in for a product that has none; a manager accepts or discards it.
 LIVE.cost={map:new Map(),keys:new Set(),sent:new Set(),inbox:[],loaded:false,loading:false,msg:null};
 SHARED.push('manage');
-const isMgr=()=>LIVE.role==='manager';
+// three permission levels: staff, manager (also sees costs), admin (also manages people)
+const isMgr=()=>LIVE.role==='manager'||LIVE.role==='admin';
+const isAdmin=()=>LIVE.role==='admin';
+const ROLES=['staff','manager','admin'],ROLENAME={staff:'Staff',manager:'Manager',admin:'Admin'},roleOk=v=>ROLES.includes(v)?v:'staff';
 const COSTENT={CFRC:'Clinics',TADC:'TADC, its own purchases',JoseyKay:'JoseyKay Pharmacy'};
 const costEnt=p=>p.owner==='TADC'?'TADC':'CFRC';
 const liveCostOf=p=>{if(!isBB(p))return null;const c=LIVE.cost.map.get(costEnt(p)+'|'+p.ndc);return c==null?null:c*pkFrac(p)};
@@ -1790,7 +1793,7 @@ V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h
   const val=l=>l.reduce((a,x)=>a+(x.v||0),0),none=l=>l.filter(x=>x.c==null),locs=[...new Set(lines.map(l=>l.loc))],ents=['CFRC','TADC','JoseyKay'];
   const onFile=[...C.map.keys()].filter(k=>ITEM[k.slice(k.indexOf('|')+1)]&&!byKey.some(b=>b.key===k)).map(k=>({key:k,ent:k.slice(0,k.indexOf('|')),ndc:k.slice(k.indexOf('|')+1),q:0,c:C.map.get(k),v:0}));
   const rowsFor=e=>byKey.filter(k=>k.ent===e).sort((a,b)=>(a.c==null?0:1)-(b.c==null?0:1)||iname(a.ndc).localeCompare(iname(b.ndc))).concat(onFile.filter(k=>k.ent===e).sort((a,b)=>iname(a.ndc).localeCompare(iname(b.ndc))));
-  return H('Costs and value','Signed in as a manager. Staff cannot see this screen or any cost. Costs come from the finance cost list and are saved in the shared database.')+cMsg()+
+  return H('Costs and value','Signed in as '+(isAdmin()?'an admin':'a manager')+'. Staff cannot see this screen or any cost. Costs come from the finance cost list and are saved in the shared database.')+cMsg()+
   `<div class="tiles"><div class="tile"><b>${money(val(lines))}</b><span>value of owned stock at cost, clinics and pharmacy</span></div><div class="tile"><b>${qn(lines.reduce((a,l)=>a+l.q,0))}</b><span>owned packages in stock or on the way to a clinic</span></div><div class="tile ${none(lines).length?'warn':''}"><b>${qn(none(lines).reduce((a,l)=>a+l.q,0))}</b><span>owned packages with no cost on file, counted as zero</span></div></div>
   ${C.inbox.length?`<div class="card"><h2>Costs sent in by staff</h2><p class="note">Accept puts the cost on file. Discard throws it away.</p><div class="tw"><table><tr><th>Product</th><th>Sent by</th><th class="n">Cost sent in</th><th class="n">On file now</th><th></th></tr>${C.inbox.map(r=>`<tr><td>${ITEM[String(r.key).split('|')[1]]?nm(r.key):esc(r.key)}<div class="dt">${esc(COSTENT[String(r.key).split('|')[0]]||'')}</div></td><td>${esc(r.who||'')}<div class="dt">${r.at?fmtDT(new Date(r.at).getTime()):''}</div></td><td class="n">${money(+r.cost)}</td><td class="n">${C.map.has(r.key)?money(C.map.get(r.key)):'None'}</td><td><button class="sm pri" data-act="lcTake" data-id="${r.id}">Accept</button> <button class="sm" data-act="lcDrop" data-id="${r.id}">Discard</button></td></tr>`).join('')}</table></div></div>`:''}
   <div class="card"><h2>Value by location</h2><div class="tw"><table><tr><th>Location</th><th class="n">Owned packages</th><th class="n">Value at cost</th><th class="n">No cost on file</th></tr>${locs.map(n=>{const l=lines.filter(x=>x.loc===n);return `<tr><td>${esc(n)}</td><td class="n">${qn(l.reduce((a,x)=>a+x.q,0))}</td><td class="n">${money(val(l))}</td><td class="n">${none(l).length?qn(none(l).reduce((a,x)=>a+x.q,0)):''}</td></tr>`}).join('')}<tr><td><b>All locations</b></td><td class="n"><b>${qn(lines.reduce((a,l)=>a+l.q,0))}</b></td><td class="n"><b>${money(val(lines))}</b></td><td class="n">${none(lines).length?qn(none(lines).reduce((a,x)=>a+x.q,0)):''}</td></tr></table></div><p class="note" style="margin-top:10px">Patient Supply, white bag, manufacturer supply and samples are not owned and are left out.</p></div>
