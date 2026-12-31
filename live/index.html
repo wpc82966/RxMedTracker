@@ -168,15 +168,15 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 13 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 14 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
-    <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#samples">Sample log</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#manage">Management</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#log">Log</a>
+    <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#samples">Sample log</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#manage">Costs and value</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#log">Log</a>
   </nav>
   <nav id="navRx" aria-label="Pharmacy screens" hidden>
-    <a href="#rxin">Pharmacy check in</a><a href="#rxstock">Pharmacy stock</a><a href="#rxrecall">Recall search</a><a href="#rxlog">Pharmacy log</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a>
+    <a href="#rxin">Pharmacy check in</a><a href="#rxstock">Pharmacy stock</a><a href="#rxrecall">Recall search</a><a href="#rxlog">Pharmacy log</a><a href="#manage">Costs and value</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a>
   </nav>
   <div class="sidefoot">
     <div id="liveWho" hidden></div>
@@ -1237,7 +1237,7 @@ Object.assign(ACT,{
     const r=parseOrderText(text);if(r.bad.length)return say('or','bad','Nothing was saved. These lines could not be read: '+r.bad.join('; '));if(!r.lines.length)return say('or','bad','Enter at least one line: the NDC, a comma, then the number of cartons.');
     S.pos=S.pos.filter(o=>!(o.id==='No order entered'&&!poAll(o).length));const ci=[];r.lines.forEach(l=>{if(l.cost!=null)ci.push({po:id,ndc:l.ndc,cost:l.cost});delete l.cost});const nc=ci.length;S.pos.unshift({id,acct:g('orAcct'),contract:g('orCon'),placed:now(),finished:null,shorts:[],lines:r.lines});S.cur=id;ui.orText='';ui.orOpen=id;ui.last=null;
     const q=r.lines.reduce((a,l)=>a+l.qty,0);log('Order entered','Order '+id+' from '+acctName(g('orAcct'))+': '+r.lines.length+' lines, '+q+' cartons');say('or','ok','Order '+id+' saved: '+new Set(r.lines.map(l=>l.ndc)).size+' products, '+q+' cartons. It is now the order being checked in.'+(nc?'':' No costs were entered.'));const okMsg=ui.msg.or[1];
-    return costDrop(ci).then(res=>{if(res==='nosetup')say('or','warn',okMsg+' The costs were NOT saved, because no manager has set up a sign in yet. Set one up on the Management screen, then paste the costs there.');else if(res==='sealed')say('or','ok',okMsg+' Costs on '+nc+' lines were sealed for the managers and cannot be read back here.');else if(res==='saved')say('or','ok',okMsg+' Costs on '+nc+' lines were saved.');render()})},
+    return costDrop(ci).then(res=>{if(res==='nosetup')say('or','warn',okMsg+' The costs were NOT saved. Check the internet connection, then enter them on the Costs and value screen.');else if(res==='sealed')say('or','ok',okMsg+' Costs on '+nc+' lines were sent to the managers, who accept them on the Costs and value screen. They cannot be read back here.');else if(res==='saved')say('or','ok',okMsg+' Costs on '+nc+' lines were saved.');render()})},
   orMove(){const from=S.pos.find(x=>x.id==='No order entered'),to=curPo();if(!from||to===from)return;const l=poAll(from);l.forEach(p=>{p.po=to.id;if(isBB(p))p.acct=to.acct});S.pos=S.pos.filter(x=>x!==from);log('Cartons moved to an order',l.length+' cartons scanned with no order moved to '+to.id);say('or','ok',l.length+' cartons moved to order '+to.id+'.')},
   manSave(el){const m=S.manifests.find(x=>x.id===el.dataset.id);if(!m||!manPk(m).length)return say('man','bad','That manifest has no cartons on it.');const f=manFile(m);log('Manifest file saved',m.id+' for '+siteName(m.to)+': '+manPk(m).length+' cartons');say('man',giveFile(f.name,f.text,'application/json')?'ok':'bad','Saved to your Downloads folder as '+f.name+'. Email that file to '+siteName(m.to)+'.')},
   manCopy(el){const m=S.manifests.find(x=>x.id===el.dataset.id);if(!m||!manPk(m).length)return say('man','bad','That manifest has no cartons on it.');say('man',copyText(manFile(m).text)?'ok':'bad','Manifest file contents copied. Paste them into an email to '+siteName(m.to)+'.')},
@@ -1430,7 +1430,7 @@ function render(){
   {const np=document.getElementById('navPick'),src=document.getElementById(ph?'navRx':'nav');if(np&&src&&src.querySelectorAll){const want=ph?'rx':'cl';if(np.dataset.for!==want){np.dataset.for=want;np.innerHTML=[...src.querySelectorAll('a')].map(a=>'<option value="'+a.getAttribute('href').slice(1)+'">'+a.textContent+'</option>').join('')}np.value=v}}
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
-  document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',staff:'Staff',manage:'Management',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
+  document.title=({overview:'Overview',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',staff:'Staff',manage:'Costs and value',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
   colTools(v);
   const ask=document.querySelector('#view [role=alertdialog]');if(ask){try{ask.scrollIntoView({block:'center'});ask.querySelector('button').focus({preventScroll:true})}catch(e){}return}
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
@@ -1472,7 +1472,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=13;const BASEBUILD=39;
+const BUILD=14;const BASEBUILD=39;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1675,6 +1675,60 @@ ACT.staffAdd=()=>{const st=LIVE.st,name=String(document.getElementById('stName')
   st.busy=email;(async()=>{const {error}=await LIVE.sb.from('staff').insert({email,full_name:name,role});st.busy='';st.msg=error?['bad','That person could not be added: '+error.message]:['ok',name+' is on the list. No email was sent. Make their invite when you are ready.'];await liveStaffLoad()})()};
 document.getElementById('view').addEventListener('change',e=>{const el=e.target&&e.target.closest&&e.target.closest('[data-staffrole]');if(!el)return;const r=(LIVE.st.rows||[]).find(x=>x.email===el.dataset.staffrole);if(!r||r.role===el.value)return;
   liveStaffSet(r.email,{role:el.value==='manager'?'manager':'staff'},r.full_name+' is now '+(el.value==='manager'?'a manager.':'staff.'))});
+// ---------- costs and inventory value: kept in the shared database, readable by managers only ----------
+// One cost for each owner and product: CFRC (the clinics), JoseyKay (the pharmacy), TADC (stock TADC bought on its own account).
+// Staff can never read a cost. They can send one in for a product that has none; a manager accepts or discards it.
+LIVE.cost={map:new Map(),keys:new Set(),sent:new Set(),inbox:[],loaded:false,loading:false,msg:null};
+SHARED.push('manage');
+const isMgr=()=>LIVE.role==='manager';
+const COSTENT={CFRC:'Clinics',TADC:'TADC, its own purchases',JoseyKay:'JoseyKay Pharmacy'};
+const costEnt=p=>p.owner==='TADC'?'TADC':'CFRC';
+const pkFrac=p=>{const U=ITEM[p.ndc]?ITEM[p.ndc].units:1;return p.units&&p.units<U?p.units/U:1};
+function costLines(){   // every line the organization owns: clinic buy and bill stock, and pharmacy stock that is not held for a patient
+  const C=LIVE.cost.map,one=(ent,ndc)=>C.has(ent+'|'+ndc)?C.get(ent+'|'+ndc):null;
+  return S.packages.filter(p=>(p.status==='In stock'||p.status==='Awaiting check in')&&isBB(p)&&ITEM[p.ndc]).map(p=>{const ent=costEnt(p),q=pkFrac(p),c=one(ent,p.ndc);return {ent,ndc:p.ndc,loc:siteName(p.site),q,c,v:c==null?null:c*q}})
+    .concat(RX.packages.filter(p=>p.status==='Received'&&!p.hold&&ITEM[p.ndc]).map(p=>{const q=rxEq(p),c=one('JoseyKay',p.ndc);return {ent:'JoseyKay',ndc:p.ndc,loc:'JoseyKay Pharmacy',q,c,v:c==null?null:c*q}}))}
+async function liveCostLoad(){const C=LIVE.cost;if(C.loading)return;C.loading=true;
+  try{if(isMgr()){const a=await LIVE.sb.from('costs').select('*');if(a.error)throw a.error;C.map=new Map((a.data||[]).map(r=>[r.key,+r.cost]));C.keys=new Set(C.map.keys());
+      const b=await LIVE.sb.from('cost_inbox').select('*');C.inbox=b.error?[]:(b.data||[]).sort((x,y)=>x.id-y.id)}
+    else{const a=await LIVE.sb.rpc('cost_keys');if(a.error)throw a.error;C.keys=new Set((a.data||[]).map(r=>typeof r==='string'?r:r&&r.cost_keys).filter(Boolean))}}
+  catch(e){C.msg=['bad','The costs could not be loaded: '+(e&&e.message||e)]}
+  C.loaded=true;C.loading=false;if(cur()==='manage')render()}
+const cMsg=()=>{const m=LIVE.cost.msg;return m?`<div class="msg ${m[0]}" role="status">${esc(m[1])}</div>`:''};
+const qn=q=>String(Math.round(q*100)/100);
+V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h1>${t}</h1><p class="sub">${s}</p></div><div class="btns"><button data-act="lcReload">Reload costs</button></div></div>`;
+  if(!C.loaded){liveCostLoad();return '<div class="head"><div class="grow"><h1>Costs and value</h1></div></div><div class="card"><p class="note">Loading...</p></div>'}
+  const lines=costLines(),byKey=group(lines.slice().sort((a,b)=>(a.ent+a.ndc).localeCompare(b.ent+b.ndc)),l=>l.ent+'|'+l.ndc).map(g=>({key:g[0].ent+'|'+g[0].ndc,ent:g[0].ent,ndc:g[0].ndc,q:g.reduce((a,l)=>a+l.q,0),c:g[0].c,v:g.reduce((a,l)=>a+(l.v||0),0)}));
+  const nm=k=>iname(k.slice(k.indexOf('|')+1))+' <span class="mono" style="color:var(--mut)">'+esc(fmtNdc(k.slice(k.indexOf('|')+1)))+'</span>';
+  if(!isMgr()){const need=byKey.filter(k=>!C.keys.has(k.key)&&!C.sent.has(k.key));
+    return H('Costs','Costs are visible to managers only. If a product in stock has no cost on file yet, you can send one in here from the invoice. You will not be able to see it again after it is sent.')+cMsg()+
+    `<div class="card"><h2>Products in stock with no cost on file</h2>${need.length?`<p class="note">Type what one full package cost on the invoice, before tax and fees. If you do not have the invoice, leave it blank. Rheumatology and HIV drugs bought on the main accounts are priced automatically and do not show here.</p>
+     <div class="tw"><table><tr><th>Product</th><th>Where</th><th class="n">In stock</th><th>Cost of one package</th></tr>${need.map(k=>`<tr><td>${nm(k.key)}</td><td>${esc(COSTENT[k.ent])}</td><td class="n">${qn(k.q)}</td><td><input data-lcnew="${esc(k.key)}" inputmode="decimal" placeholder="0.00" style="width:130px;min-height:36px"></td></tr>`).join('')}</table></div>
+     <div class="btns" style="margin-top:10px"><button class="pri" data-act="lcSend">Send these costs to the manager</button></div>`:'<p class="note">Every product in stock has a cost on file. Nothing to enter.</p>'}</div>`}
+  const val=l=>l.reduce((a,x)=>a+(x.v||0),0),none=l=>l.filter(x=>x.c==null),locs=[...new Set(lines.map(l=>l.loc))],ents=['CFRC','TADC','JoseyKay'];
+  const onFile=[...C.map.keys()].filter(k=>ITEM[k.slice(k.indexOf('|')+1)]&&!byKey.some(b=>b.key===k)).map(k=>({key:k,ent:k.slice(0,k.indexOf('|')),ndc:k.slice(k.indexOf('|')+1),q:0,c:C.map.get(k),v:0}));
+  const rowsFor=e=>byKey.filter(k=>k.ent===e).sort((a,b)=>(a.c==null?0:1)-(b.c==null?0:1)||iname(a.ndc).localeCompare(iname(b.ndc))).concat(onFile.filter(k=>k.ent===e).sort((a,b)=>iname(a.ndc).localeCompare(iname(b.ndc))));
+  return H('Costs and value','Signed in as a manager. Staff cannot see this screen or any cost. Costs come from the finance cost list and are saved in the shared database.')+cMsg()+
+  `<div class="tiles"><div class="tile"><b>${money(val(lines))}</b><span>value of owned stock at cost, clinics and pharmacy</span></div><div class="tile"><b>${qn(lines.reduce((a,l)=>a+l.q,0))}</b><span>owned packages in stock or on the way to a clinic</span></div><div class="tile ${none(lines).length?'warn':''}"><b>${qn(none(lines).reduce((a,l)=>a+l.q,0))}</b><span>owned packages with no cost on file, counted as zero</span></div></div>
+  ${C.inbox.length?`<div class="card"><h2>Costs sent in by staff</h2><p class="note">Accept puts the cost on file. Discard throws it away.</p><div class="tw"><table><tr><th>Product</th><th>Sent by</th><th class="n">Cost sent in</th><th class="n">On file now</th><th></th></tr>${C.inbox.map(r=>`<tr><td>${ITEM[String(r.key).split('|')[1]]?nm(r.key):esc(r.key)}<div class="dt">${esc(COSTENT[String(r.key).split('|')[0]]||'')}</div></td><td>${esc(r.who||'')}<div class="dt">${r.at?fmtDT(new Date(r.at).getTime()):''}</div></td><td class="n">${money(+r.cost)}</td><td class="n">${C.map.has(r.key)?money(C.map.get(r.key)):'None'}</td><td><button class="sm pri" data-act="lcTake" data-id="${r.id}">Accept</button> <button class="sm" data-act="lcDrop" data-id="${r.id}">Discard</button></td></tr>`).join('')}</table></div></div>`:''}
+  <div class="card"><h2>Value by location</h2><div class="tw"><table><tr><th>Location</th><th class="n">Owned packages</th><th class="n">Value at cost</th><th class="n">No cost on file</th></tr>${locs.map(n=>{const l=lines.filter(x=>x.loc===n);return `<tr><td>${esc(n)}</td><td class="n">${qn(l.reduce((a,x)=>a+x.q,0))}</td><td class="n">${money(val(l))}</td><td class="n">${none(l).length?qn(none(l).reduce((a,x)=>a+x.q,0)):''}</td></tr>`}).join('')}<tr><td><b>All locations</b></td><td class="n"><b>${qn(lines.reduce((a,l)=>a+l.q,0))}</b></td><td class="n"><b>${money(val(lines))}</b></td><td class="n">${none(lines).length?qn(none(lines).reduce((a,x)=>a+x.q,0)):''}</td></tr></table></div><p class="note" style="margin-top:10px">Patient Supply, white bag, manufacturer supply and samples are not owned and are left out.</p></div>
+  ${ents.map(e=>{const r=rowsFor(e);return r.length?`<div class="card"><h2>${esc(COSTENT[e])}: cost of one package</h2><div class="tw"><table><tr><th>Product</th><th class="n">In stock</th><th>Cost of one package</th><th class="n">Value at cost</th></tr>${r.map(k=>`<tr><td>${nm(k.key)}${k.c==null?' <span class="chip warn">No cost</span>':''}</td><td class="n">${k.q?qn(k.q):''}</td><td><input data-lccost="${esc(k.key)}" inputmode="decimal" style="width:130px;min-height:36px" value="${k.c==null?'':k.c.toFixed(2)}"></td><td class="n">${k.q&&k.c!=null?money(k.v):''}</td></tr>`).join('')}</table></div></div>`:''}).join('')}
+  <div class="card"><div class="btns"><button class="pri" data-act="lcSave">Save cost changes</button></div><p class="note" style="margin-top:10px">Change a cost and click Save. Clear a box to take that cost off file. Every change is recorded with your name.</p></div>`};
+const lcNum=t=>{const s=String(t||'').trim().replace(/[$,\s]/g,'');if(s==='')return null;const v=+s;return isFinite(v)&&v>=0&&v<1e8?Math.round(v*100)/100:NaN};
+ACT.lcReload=()=>{LIVE.cost.msg=null;LIVE.cost.loaded=false};
+ACT.lcSave=()=>{const C=LIVE.cost;if(!isMgr())return;const up=[],del=[];let bad=0;
+  document.querySelectorAll('#view input[data-lccost]').forEach(el=>{const k=el.dataset.lccost,v=lcNum(el.value),was=C.map.has(k)?C.map.get(k):null;if(Number.isNaN(v)){bad++;return}if(v===null){if(was!=null)del.push(k)}else if(v!==was)up.push({key:k,cost:v})});
+  if(bad){C.msg=['bad',bad+' of the costs typed are not amounts. Fix them and save again. Nothing was saved.'];return}if(!up.length&&!del.length){C.msg=['warn','No cost was changed.'];return}
+  (async()=>{try{if(up.length){const r=await LIVE.sb.from('costs').upsert(up);if(r.error)throw r.error}for(const k of del){const r=await LIVE.sb.from('costs').delete().eq('key',k);if(r.error)throw r.error}
+      C.msg=['ok',(up.length?up.length+' saved. ':'')+(del.length?del.length+' taken off file.':'')]}catch(e){C.msg=['bad','The costs could not be saved: '+(e&&e.message||e)]}C.loaded=false;if(cur()==='manage')render()})()};
+ACT.lcSend=()=>{const C=LIVE.cost,rows=[];let bad=0;document.querySelectorAll('#view input[data-lcnew]').forEach(el=>{const v=lcNum(el.value);if(Number.isNaN(v))bad++;else if(v!==null&&v>0)rows.push({key:el.dataset.lcnew,cost:v})});
+  if(bad){C.msg=['bad',bad+' of the costs typed are not amounts. Fix them and send again. Nothing was sent.'];return}if(!rows.length){C.msg=['warn','Type at least one cost first.'];return}
+  (async()=>{const r=await LIVE.sb.from('cost_inbox').insert(rows);if(!r.error)rows.forEach(x=>C.sent.add(x.key));C.msg=r.error?['bad','The costs could not be sent: '+r.error.message]:['ok',rows.length+(rows.length===1?' cost was':' costs were')+' sent to the manager. They show as waiting until a manager accepts them.'];if(cur()==='manage')render()})()};
+ACT.lcTake=b=>{const C=LIVE.cost,r=C.inbox.find(x=>String(x.id)===b.dataset.id);if(!r||!isMgr())return;(async()=>{try{const a=await LIVE.sb.from('costs').upsert([{key:r.key,cost:+r.cost}]);if(a.error)throw a.error;const d=await LIVE.sb.from('cost_inbox').delete().eq('id',r.id);if(d.error)throw d.error;C.msg=['ok','Cost accepted and put on file.']}catch(e){C.msg=['bad','That could not be saved: '+(e&&e.message||e)]}C.loaded=false;if(cur()==='manage')render()})()};
+ACT.lcDrop=b=>{const C=LIVE.cost,r=C.inbox.find(x=>String(x.id)===b.dataset.id);if(!r||!isMgr())return;(async()=>{const d=await LIVE.sb.from('cost_inbox').delete().eq('id',r.id);C.msg=d.error?['bad','That could not be discarded: '+d.error.message]:['ok','Discarded.'];C.loaded=false;if(cur()==='manage')render()})()};
+// costs typed with an order are sent in for a manager to accept, so an order price never replaces the finance cost unseen
+async function costDrop(items){if(!items.length)return 'none';const rows=items.map(j=>({key:'CFRC|'+j.ndc,cost:Math.round(j.cost*100)/100}));
+  const r=await LIVE.sb.from('cost_inbox').insert(rows);if(r.error)return 'nosetup';LIVE.cost.loaded=false;return 'sealed'}
 
 liveBoot();
 
