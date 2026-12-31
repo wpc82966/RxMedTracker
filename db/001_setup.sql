@@ -1,4 +1,4 @@
--- Rx Meds Tracker shared database. Run once in the Supabase SQL editor of the project "rxmedtracker-test".
+-- Rx Meds Tracker shared database. Run once in the Supabase SQL editor of the project "RxMedTracker".
 -- Inventory numbers only. No patient information of any kind belongs in any table here.
 -- Access rule for every table: nothing is readable or writable unless the signed-in email is on the staff list.
 
