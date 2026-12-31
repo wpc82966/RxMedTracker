@@ -168,7 +168,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 6 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 7 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -901,7 +901,7 @@ V.backup=()=>`<div class="head"><div class="grow"><h1>Backup</h1><p class="sub">
    <div class="btns">${canDL()?'<button class="pri" data-act="bkFile">Save backup file</button><button data-act="invSave">Save inventory for Excel</button><button data-act="bkCsv">Save stock list (CSV)</button>':''}<button ${canDL()?'':'class="pri"'} data-act="bkCopy">Copy backup to clipboard</button><button data-act="bkCsvCopy">Copy stock list to clipboard</button></div>${msg('bk')}</div>
   <div class="card"><h2>Bring in a backup file</h2><p class="note">Choose a backup file saved from this app, on this computer or another one. You then pick whether to add it to what is here or replace what is here. Nothing changes until you pick.</p>
    <div class="row"><label>Choose the backup file<input id="bkPick" type="file" accept=".json,application/json" style="padding:8px"></label></div>
-   ${ui.bkPend?`<div class="msg warn" style="margin-top:12px">File chosen: backup saved ${fmtDT(ui.bkPend.made)}, holding ${ui.bkPend.nc} clinic cartons and ${ui.bkPend.nr} pharmacy cartons. This computer now holds ${S.packages.length} clinic and ${RX.packages.length} pharmacy cartons.</div>
+   ${ui.bkPend?`<div class="msg warn" style="margin-top:12px">File chosen: backup saved ${fmtDT(ui.bkPend.made)}, holding ${ui.bkPend.nc} clinic cartons and ${ui.bkPend.nr} pharmacy cartons. The shared record now holds ${S.packages.length} clinic and ${RX.packages.length} pharmacy cartons.</div>
     <div class="btns" style="margin-top:10px"><button class="pri" data-act="bkMerge">Add it to the shared record</button><button data-act="bkCancel">Cancel</button></div>
     <p class="note" style="margin:10px 0 0"><b>Add</b> combines the two. A carton in both is kept once, matched by NDC and serial, and takes whichever copy is further along (checked in beats waiting, used beats in stock). Use this to bring files from several people into one computer. <b>Replace</b> wipes this computer and loads the file as it is. Neither can be undone, so save a backup of this computer first.</p>`:''}
    ${msg('bkr')}
@@ -1183,7 +1183,7 @@ Object.assign(ACT,{
   bkCsvCopy(){say('bk',copyText(stockCsv())?'ok':'bad','Stock list copied. Paste it into a text file and save it with a name ending in .csv, then open it in Excel.')},
   bkPasteLoad(){const j=readBackup(document.getElementById('bkText').value);if(!j)return say('bkr','bad','That is not a backup from this app. Nothing was changed.');ui.bkArm=false;ui.bkPend={j,made:j.made,nc:j.clinic.packages.length,nr:j.pharmacy.packages.length}},
   bkCancel(){ui.bkPend=null;ui.bkArm=false},
-  bkMerge(){const x=ui.bkPend;if(!x)return;ui.bkPend=null;ui.bkArm=false;const r=mergeBackup(x.j);say('bkr',r.out.skip?'warn':'ok','Added. '+r.sum+'. This computer now holds '+S.packages.length+' clinic and '+RX.packages.length+' pharmacy cartons.')},
+  bkMerge(){const x=ui.bkPend;if(!x)return;ui.bkPend=null;ui.bkArm=false;const r=mergeBackup(x.j);say('bkr',r.out.skip?'warn':'ok','Added. '+r.sum+'. The shared record now holds '+S.packages.length+' clinic and '+RX.packages.length+' pharmacy cartons.')},
   bkReplace(){return say('bkr','bad','Replace is switched off in the shared version, because it would replace the record for everyone. Use Add.');const x=ui.bkPend;if(!x)return;if(!ui.bkArm){ui.bkArm=true;return}const j=x.j;ui.bkPend=null;ui.bkArm=false;dropCustom();S=j.clinic;RX=j.pharmacy;costLock();if(j.cost&&Array.isArray(j.cost.users)){CS=j.cost;csSave()}(S.custom||[]).forEach(i=>addItem(Object.assign({},i)));log('Restored from backup','Backup made '+fmtDT(j.made));say('bkr','ok','Replaced. '+S.packages.length+' clinic cartons and '+RX.packages.length+' pharmacy cartons are now on this computer.')},
   mgSetup(){const g=id=>document.getElementById(id).value,name=g('mgName').trim(),a=g('mgPw1'),b=g('mgPw2');if(CS.users.length)return;if(!nameOk(name))return say('mg','bad','Enter your name, letters only.');if(!pwOk(a))return say('mg','bad',PWRULE);if(a!==b)return say('mg','bad','The two password entries do not match.');
     say('mg','ok','Setting up.');return costSetup(name,a,ui.legacy).then(()=>{if(ui.legacy){ui.legacy=null;try{localStorage.removeItem('rxlive_cost_v1')}catch(e){}}ui.mgr=true;ui.mgrAt=now();ui.mgrName=name;log('Manager sign in set up',name);say('mg','ok','Set up. You are signed in as '+name+'.');save();render()})},
@@ -1346,7 +1346,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=6;const BASEBUILD=33;
+const BUILD=7;const BASEBUILD=33;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1511,11 +1511,11 @@ function stState(r){const u=LIVE.st.status[r.email];if(!r.active)return ['Switch
 V.staff=()=>{if(LIVE.role!=='manager')return '<div class="head"><div class="grow"><h1>Staff</h1></div></div><div class="card"><p class="note">Only a manager can open this screen.</p></div>';
   const st=LIVE.st;if(!st.rows){liveStaffLoad();return '<div class="head"><div class="grow"><h1>Staff</h1></div></div><div class="card"><p class="note">Loading the staff list...</p></div>'}
   const L=st.link,base=location.origin+location.pathname;
-  const mail=L?'mailto:'+encodeURIComponent(L.email)+'?subject='+encodeURIComponent('Your invite to Rx Meds Tracker')+'&body='+encodeURIComponent('Hi '+L.name.split(' ')[0]+',\n\nYou have been added to Rx Meds Tracker, our shared inventory app.\n\nOpen this link to set your password. It works one time and expires soon, so please open it today:\n\n'+L.url+'\n\nAfter that, sign in any time at '+base+' with this email address and your password.\n\nInventory only: no patient information goes in the app.\n\n'+LIVE.name):'';
   return `<div class="head"><div class="grow"><h1>Staff</h1><p class="sub">Set each person's permission first. Nobody is emailed until you click Make invite beside their name and send it yourself.</p></div></div>
   ${st.msg?'<div class="msg '+st.msg[0]+'">'+esc(st.msg[1])+'</div>':''}
   ${L?`<div class="card"><h2>Invite for ${esc(L.name)} is ready</h2><p class="note">This link works one time and expires soon, so send it when ${esc(L.name.split(' ')[0])} can open it. It has not been sent to anyone yet.</p>
-    <div class="btns"><a class="btn pri" href="${esc(mail)}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:600;text-decoration:none">Open an email to ${esc(L.name.split(' ')[0])}</a><button data-act="staffCopy">Copy the link</button><button data-act="staffDone">Done</button></div>
+    <p class="note"><b>How to send it:</b> click the button below. A new email opens, addressed and titled. Click in the message and press <b>Ctrl+V</b> to paste the invite, which has a Set my password button in place of the long link. Then press Send.</p>
+    <div class="btns"><button class="pri" data-act="staffMail">Open an email to ${esc(L.name.split(' ')[0])}</button><button data-act="staffCopy">Copy the link</button><button data-act="staffDone">Done</button></div>
     <label style="margin-top:12px">Invite link<input readonly value="${esc(L.url)}" style="width:100%" onfocus="this.select()"></label></div>`:''}
   <div class="card"><h2>People</h2><div class="tw"><table><tr><th>Name</th><th>Permission</th><th>Status</th><th></th></tr>
   ${st.rows.map(r=>{const s=stState(r),me=r.email===LIVE.me,has=!!LIVE.st.status[r.email];return `<tr${r.active?'':' style="color:#5f6e85"'}><td><b>${esc(r.full_name)}</b>${me?' (you)':''}<div style="font-size:13px;color:#55657d">${esc(r.email)}</div></td>
@@ -1531,6 +1531,15 @@ ACT.staffInvite=b=>{const st=LIVE.st,email=b.dataset.e,r=(st.rows||[]).find(x=>x
       else st.link={email,name:r.full_name,url:location.origin+location.pathname+'?invite='+encodeURIComponent(data.token_hash)+'&t='+encodeURIComponent(data.type||'invite')}}
     catch(e){st.msg=['bad','The invite could not be made: '+(e&&e.message||e)]}
     st.busy='';await liveStaffLoad();render()})()};
+function stInvite(L){const base=location.origin+location.pathname,first=L.name.split(' ')[0],F="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#14233b;line-height:1.5";
+  const html=`<div style="${F}"><p style="${F}">Hi ${esc(first)},</p><p style="${F}">You have been added to Rx Meds Tracker, our shared inventory app. Click the button to set your password.</p>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#1d4ed8" style="background:#1d4ed8;border-radius:6px;padding:12px 26px"><a href="${esc(L.url)}" style="font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">Set my password</a></td></tr></table>
+<p style="${F}">The button works one time and expires soon, so please use it today.</p><p style="${F}">After that, sign in any time at <a href="${esc(base)}">Rx Meds Tracker</a> with this email address and your password.</p><p style="${F}">Inventory only: no patient information goes in the app.</p><p style="${F}">${esc(LIVE.name)}</p></div>`;
+  const text='Hi '+first+',\n\nYou have been added to Rx Meds Tracker, our shared inventory app.\n\nOpen this link to set your password. It works one time and expires soon, so please open it today:\n\n'+L.url+'\n\nAfter that, sign in any time at '+base+' with this email address and your password.\n\nInventory only: no patient information goes in the app.\n\n'+LIVE.name;
+  return {html,text}}
+ACT.staffMail=()=>{const st=LIVE.st,L=st.link;if(!L)return;const m=stInvite(L),to='mailto:'+encodeURIComponent(L.email)+'?subject='+encodeURIComponent('Your invite to Rx Meds Tracker');
+  const plain=()=>{st.msg=['warn','The invite could not be copied, so the email opened with the plain link in it.'];location.href=to+'&body='+encodeURIComponent(m.text);render()};
+  try{navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([m.html],{type:'text/html'}),'text/plain':new Blob([m.text],{type:'text/plain'})})]).then(()=>{st.msg=['ok','Invite copied. In the email that opened, click in the message and press Ctrl+V, then Send.'];location.href=to;render()},plain)}catch(e){plain()}};
 ACT.staffCopy=()=>{const st=LIVE.st;if(!st.link)return;try{navigator.clipboard.writeText(st.link.url).then(()=>{st.msg=['ok','Link copied. Paste it into a message to '+st.link.name+'.'];render()},()=>{st.msg=['warn','Could not copy. Click in the Invite link box and copy it from there.'];render()})}catch(e){st.msg=['warn','Could not copy. Click in the Invite link box and copy it from there.']}};
 ACT.staffDone=()=>{LIVE.st.link=null;LIVE.st.msg=null};
 ACT.staffFlip=b=>{const r=(LIVE.st.rows||[]).find(x=>x.email===b.dataset.e);if(!r||r.email===LIVE.me)return;liveStaffSet(r.email,{active:!r.active},r.full_name+(r.active?' is switched off and can no longer sign in.':' is switched on.'))};
