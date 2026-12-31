@@ -7,3 +7,4 @@ Scripts for the shared Rx Meds Tracker database (Supabase project `RxMedTracker`
 
 No passwords or keys belong in this folder.
 3. `003_tighten_function_access.sql` closes the items the Supabase security check flagged.
+4. `004_staff_screen.sql` and `functions/staff-invite` power the Staff screen (permissions and invites).

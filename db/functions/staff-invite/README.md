@@ -1,0 +1,1 @@
+The source of the staff-invite Edge Function is deployed in the Supabase project. It makes a one-time sign in link for one staff member, for managers only, and sends no email. It reads its keys from the function's own environment; no key belongs in this repository.
