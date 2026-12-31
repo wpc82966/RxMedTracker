@@ -168,7 +168,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 16 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 17 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -321,7 +321,7 @@ function parseScan(raw){
       try{if(typeof RX!=='undefined'&&RX)RX.packages.forEach(p=>{if(p.ndc===nd)lots.add(p.lot)})}catch(e){}
       const k=pool.filter(f=>lots.has(f['10']));if(k.length===1)pool=k}
     if(pool.length===1){const f=pool[0];out['10']=f['10'];out['21']=f['21'];if(f['17'])out['17']=f['17'];out.guess=1}
-    else if(pool.length>1){out['10']='';out['21']='';out.amb=1}
+    else if(pool.length>1){out['10']='';out['21']='';out.amb=1;const seen=new Set();out.cands=pool.filter(f=>{const k=f['10']+'|'+f['21'];if(seen.has(k))return false;seen.add(k);return true}).slice(0,6).map(f=>({lot:f['10'],serial:f['21']}))}
   }
   if(out['00']&&!out['01'])return {error:'That is a shipping label for a tote or pallet, not a drug carton. Open it and scan the square 2D code on each carton inside.'};
   if(!out['01']||!/^\d{14}$/.test(out['01']))return {error:'No 14 digit product code found in the scan. Scan the square 2D barcode on the carton.'};
@@ -330,7 +330,7 @@ function parseScan(raw){
     if(!CARTONGTIN.has(out['01'])&&!seen)return {error:'That code is marked as a case. A case has its own serial number and does not list the cartons inside. Open the case and scan each carton, so every carton serial is on record.',caseGtin:out['01'],caseNdc:nd0||null,lot:out['10']||'',serial:sr,exp17:/^\d{6}$/.test(out['17']||'')?out['17']:''}}
   const ndc=NDC10[out['01'].slice(3,13)];
   let exp=null;if(out['17']&&/^\d{6}$/.test(out['17'])){const y=2000+ +out['17'].slice(0,2),m=+out['17'].slice(2,4),d=+out['17'].slice(4,6)||new Date(y,m,0).getDate();exp=new Date(y,m-1,d).getTime()}
-  return {gtin:out['01'],ndc,exp,lot:out['10']||'',serial:out['21']||'',unknown:!ndc,guessed:!!out.guess,amb:!!out.amb};
+  return {gtin:out['01'],ndc,exp,lot:out['10']||'',serial:out['21']||'',unknown:!ndc,guessed:!!out.guess,amb:!!out.amb,cands:out.cands||null};
 }
 
 // ---------- least waste vial mix ----------
@@ -485,11 +485,12 @@ const slText=()=>['Rx Meds Tracker scan problem log, saved '+fmtDT(now())+', bui
 // ---------- a scan that is missing something: keep what was read and let the user type the rest from the box ----------
 const FIXWHERE={rcv:'Check in',rx:'Pharmacy check in',op:'Opening inventory'};
 function needFix(r,raw,from){const miss=[!r.lot&&'lot number',!r.serial&&'serial number'].filter(Boolean).join(' and ');
-  ui.fix={raw:String(raw),from,gtin:r.gtin,ndc:r.ndc,lot:r.lot||'',serial:r.serial||'',exp:r.exp||null,amb:!!r.amb};
+  ui.fix={raw:String(raw),from,gtin:r.gtin,ndc:r.ndc,lot:r.lot||'',serial:r.serial||'',exp:r.exp||null,amb:!!r.amb,cands:r.cands||null};
   scanNote(FIXWHERE[from],raw,r.amb?'No separators, and the code can be read more than one way':'Scan had no '+miss);
-  say(from,'warn',(r.amb?'The scanner did not send the separators, and this code can be read more than one way.':'The scan gave the product but not the '+miss+'.')+' Nothing has been added yet. Type what is missing from the box in the form below, then click Add this carton.')}
+  say(from,'warn',(r.amb?'The scanner did not send the separators, and this code can be read more than one way.':'The scan gave the product but not the '+miss+'.')+' Nothing has been added yet. '+(r.amb&&r.cands?'Pick the reading that matches the box, below.':'Type what is missing from the box in the form below, then click Add this carton.'))}
 const fixCard=()=>{const x=ui.fix;if(!x||!ITEM[x.ndc])return '';const d=x.exp?new Date(x.exp):null;
   return `<div class="card" style="border-color:#e0b23c"><h2>Finish this carton by hand</h2><p class="note"><b>${iname(x.ndc)}</b>, NDC <span class="mono">${fmtNdc(x.ndc)}</span>. Copy the lot, serial and expiration exactly as printed on the box. On the box the serial is marked S/N or SN.</p>
+   ${x.cands&&x.cands.length>1?`<p class="note" style="margin-bottom:6px"><b>Which one matches the lot and serial printed on the box?</b> Click it and the carton is added. The app remembers the lot, so the rest of this lot will scan with no question.</p><div class="btns" style="margin-bottom:14px">${x.cands.map((c,i)=>`<button class="pri" data-act="fixPick" data-i="${i}" style="text-align:left">Lot <span class="mono">${esc(c.lot)}</span> &nbsp; Serial <span class="mono">${esc(c.serial)}</span></button>`).join('')}</div><p class="note" style="margin-bottom:6px">Neither matches? Type them here.</p>`:''}
    <div class="row"><label>Lot<input id="fxLot" class="mono" value="${esc(x.lot)}" autocomplete="off" style="width:190px"></label><label>Serial (S/N)<input id="fxSer" class="mono" value="${esc(x.serial)}" autocomplete="off" style="width:230px"></label>
    <label>Expires, month/year or month/day/year<input id="fxExp" class="mono" value="${d?String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')+'/'+d.getFullYear():''}" placeholder="10/2028" autocomplete="off" style="width:170px"></label>
    <button class="pri" data-act="fixAdd">Add this carton</button><button data-act="fixCancel">Cancel</button></div>
@@ -1355,15 +1356,16 @@ Object.assign(ACT,{
   caseYes(){const x=ui.caseAsk;if(!x)return;ui.caseAsk=null;ui.msg={};CARTONGTIN.add(x.gtin);try{localStorage.setItem(CGKEY,JSON.stringify([...CARTONGTIN]))}catch(e){}
     const det=iname(x.ndc)+', NDC '+fmtNdc(x.ndc)+': product code '+x.gtin+' confirmed as a single carton';scanNote(FIXWHERE[x.from],x.raw,'Confirmed as one carton by the user (product code '+x.gtin+')');
     if(x.from==='rx'){rxLog('Code confirmed as a carton',det);rxReceive(x.raw)}else{log('Code confirmed as a carton',det);if(x.from==='op')openScan(x.raw);else receive(x.raw)}},
+  fixPick(el){const x=ui.fix,c=x&&x.cands&&x.cands[+el.dataset.i];if(!c)return;document.getElementById('fxLot').value=c.lot;document.getElementById('fxSer').value=c.serial;x.picked=true;return ACT.fixAdd()},
   fixAdd(){const x=ui.fix;if(!x)return;const g=id=>String(document.getElementById(id).value||'').trim(),lot=g('fxLot'),ser=g('fxSer'),et=g('fxExp'),okv=v=>/^[A-Za-z0-9\-\/.]{1,20}$/.test(v);
     if(!okv(lot))return say(x.from,'bad','Type the lot exactly as printed on the box: letters and numbers only, no spaces, 20 characters at most.');
     if(!okv(ser))return say(x.from,'bad','Type the serial number (S/N) exactly as printed on the box: letters and numbers only, no spaces, 20 characters at most.');
     const e=fixExp(et);if(!e)return say(x.from,'bad','Type the expiration as month and year, like 10/2028, or month, day and year, like 10/31/2028.');
     const raw2='(01)'+x.gtin+'(17)'+e+'(10)'+lot+'(21)'+ser,where=FIXWHERE[x.from];ui.fix=null;ui.msg={};
     scanNote(where,x.raw,'Finished by hand: lot '+lot+', serial '+ser+', expires '+et+'. The scan itself gave lot "'+x.lot+'" and serial "'+x.serial+'"');
-    const det=iname(x.ndc)+', NDC '+fmtNdc(x.ndc)+': lot '+lot+', serial '+ser+', expires '+et+' typed from the box after an incomplete scan';
-    if(x.from==='rx'){rxLog('Carton details typed by hand',det);rxReceive(raw2)}else{log('Carton details typed by hand',det);if(x.from==='op')openScan(raw2);else receive(raw2)}
-    const p=(x.from==='rx'?RX:S).packages.find(q=>q.ndc===x.ndc&&q.serial===ser);if(p)p.manual=true;if(x.from==='rx')rxSave()},
+    const det=iname(x.ndc)+', NDC '+fmtNdc(x.ndc)+': lot '+lot+', serial '+ser+', expires '+et+(x.picked?' picked from the scan, which had no separators':' typed from the box after an incomplete scan');
+    const act=x.picked?'Scan reading picked by hand':'Carton details typed by hand';if(x.from==='rx'){rxLog(act,det);rxReceive(raw2)}else{log(act,det);if(x.from==='op')openScan(raw2);else receive(raw2)}
+    const p=(x.from==='rx'?RX:S).packages.find(q=>q.ndc===x.ndc&&q.serial===ser);if(p&&!x.picked)p.manual=true;if(x.from==='rx')rxSave()},
   slCopy(){say('sl',copyText(slText())?'ok':'bad','Scan problem log copied. Paste it into an email or a chat.')},
   slSave(){say('sl',giveFile('Rx Meds Tracker scan problems '+day8(now())+'.txt',slText(),'text/plain')?'ok':'bad','Scan problem log saved to your Downloads folder.')},
   slClear(){if(!ui.slArm){ui.slArm=true;return}ui.slArm=false;SL=[];try{localStorage.removeItem(SLKEY)}catch(e){}say('sl','ok','Scan problem log cleared.')},
@@ -1482,7 +1484,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=16;const BASEBUILD=40;
+const BUILD=17;const BASEBUILD=41;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
