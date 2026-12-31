@@ -166,7 +166,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v45</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v46</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
@@ -900,7 +900,17 @@ function invBook(withCost){
    [{b:'What is in it'}],['Inventory count: one row for each location, product, lot and stock type, with the number of cartons.'],['Cartons: one row for every carton, with its serial number.'],
    ['Only cartons on hand or in transit to a clinic are listed. Used, wasted, returned and recalled cartons are left out.'],['Drug the clinic did not buy (white bag, patient supplied, manufacturer supplied, sample) is listed but carries no value.'],[''],
    [{b:'Before combining files from more than one computer'}],['Each computer keeps its own record. The Orange City computer also lists cartons it sent to other clinics.'],['To avoid counting a carton twice, combine the Cartons tabs and remove rows that repeat the same NDC and serial.']];
-  const tq=Math.round(on.reduce((a,e)=>a+e.q,0)*100)/100;return {bytes:makeXlsx([{name:'Inventory count',rows:r1,freeze:1,widths:[18,10,16,36,22,20,12,12,12,14,12,24,14,16,14]},{name:'Cartons',rows:r2,freeze:1,widths:[18,10,16,36,14,12,20,20,10,24,10,12,12,22,24,10,10,14]},{name:'Read me',rows:r3,widths:[110]}]),groups:gs.length,cartons:on.length}}
+  // Summary tab, only in the file with values: one row for each location, then what still has no cost
+  const r0=[];if(withCost){const r2d=v=>Math.round(v*100)/100,locs=[...new Set(SITES.map(x=>x.name).concat(['JoseyKay Pharmacy']).filter(n=>on.some(e=>e.loc===n)).concat(on.map(e=>e.loc)))],B=t=>({b:t});
+    const qq=e=>{if(e.ent==='JoseyKay')return e.q;const U=ITEM[e.p.ndc].units||1;return e.p.units&&e.p.units<U?e.p.units/U:1};   // an opened clinic carton counts as the fraction left, as on the Costs and value screen
+    r0.push([B('Rx Meds Tracker inventory value at cost')],['As of '+fmtDT(now())+'. Owned stock on hand or in transit to a clinic, every location and the pharmacy.'],[''],
+      [B('Location'),B('Entity'),B('Owned packages'),B('Value at cost'),B('Owned packages with no cost on file'),B('Not owned packages (no value)'),B('Lines on the Inventory count tab')]);
+    const first=r0.length+1;locs.forEach(n=>{const l=on.filter(e=>e.loc===n),ow=l.filter(e=>e.bb);r0.push([n,l[0].ent,r2d(ow.reduce((a,e)=>a+qq(e),0)),{m:r2d(ow.reduce((a,e)=>a+(e.cost!=null?e.cost*e.q:0),0))},r2d(ow.filter(e=>e.cost==null).reduce((a,e)=>a+qq(e),0)),r2d(l.filter(e=>!e.bb).reduce((a,e)=>a+qq(e),0)),gs.filter(g=>g[0].loc===n).length])});
+    const last=r0.length;if(locs.length)r0.push([B('Total'),'',{f:'SUM(C'+first+':C'+last+')'},{f:'SUM(D'+first+':D'+last+')',m:1},{f:'SUM(E'+first+':E'+last+')'},{f:'SUM(F'+first+':F'+last+')'},{f:'SUM(G'+first+':G'+last+')'}]);
+    const nc=group(on.filter(e=>e.bb&&e.cost==null).sort((a,b)=>key(a).localeCompare(key(b))),e=>e.loc+'|'+e.p.ndc);
+    r0.push([''],[B('Owned stock with no cost on file, counted as zero above')]);if(nc.length){r0.push([B('Location'),B('Entity'),B('Packages'),B('NDC (11 digits)'),B('Drug name / strength')]);nc.forEach(g=>r0.push([g[0].loc,g[0].ent,r2d(g.reduce((a,e)=>a+qq(e),0)),ncol(g[0].p),nm(g[0].p)]))}else r0.push(['None. Every owned package has a cost.']);
+    r0.push([''],[B('Notes')],['Value is quantity times the cost of one package on the Costs and value screen. An opened package is valued at the fraction left.'],['Patient Supply, white bag, manufacturer supply and samples are listed on the other tabs but carry no value.'],['Expired stock is not marked down in this file.'],['The detail behind every number is on the Inventory count tab, and each carton with its serial is on the Cartons tab.'])}
+  const tq=Math.round(on.reduce((a,e)=>a+e.q,0)*100)/100;return {bytes:makeXlsx((withCost?[{name:'Summary',rows:r0,widths:[26,12,16,18,22,22,22]}]:[]).concat([{name:'Inventory count',rows:r1,freeze:1,widths:[18,10,16,36,22,20,12,12,12,14,12,24,14,16,14]},{name:'Cartons',rows:r2,freeze:1,widths:[18,10,16,36,14,12,20,20,10,24,10,12,12,22,24,10,10,14]},{name:'Read me',rows:r3,widths:[110]}])),groups:gs.length,cartons:on.length}}
 const XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const invBtn=()=>canDL()?'<button class="pri" data-act="invSave">Save inventory for Excel</button>':'';
 function stockCsv(withCost){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',rows=[['Product','Package','Manufacturer','NDC','Lot','Expires','Serial','Clinic','Status','Stock type','Tag','Received','Checked in at clinic','Purchase order','Received from','Manifest'].concat(withCost?['Cost of this carton']:[])];
@@ -1521,7 +1531,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=45;
+const BUILD=46;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
