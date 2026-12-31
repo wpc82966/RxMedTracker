@@ -166,14 +166,14 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v44</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v45</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
     <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#transfer">Transfer</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
-    <a href="#count">Weekly count</a><a href="#outcomes">Use and waste</a><a href="#samples">Sample log</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#manage">Management</a><a href="#backup">Backup</a><a href="#log">Log</a>
+    <a href="#count">Weekly count</a><a href="#outcomes">Check out</a><a href="#samples">Sample log</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#manage">Management</a><a href="#backup">Backup</a><a href="#log">Log</a>
   </nav>
   <nav id="navRx" aria-label="Pharmacy screens" hidden>
     <a href="#rxin">Pharmacy check in</a><a href="#rxstock">Pharmacy stock</a><a href="#rxrecall">Recall search</a><a href="#rxlog">Pharmacy log</a><a href="#backup">Backup</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a>
@@ -542,7 +542,7 @@ const qtyCard=()=>{const q=ui.qty;if(!q||!ITEM[q.key])return '';const d=q.exp?ne
    <label>Expires (optional)<input id="qtExp" class="mono" value="${d?String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')+'/'+d.getFullYear():''}" placeholder="10/2028" autocomplete="off" style="width:140px"></label>
    <button class="pri" data-act="qtyAdd">Add to the count</button><button data-act="qtyCancel">Cancel</button></div>
    <p class="note" style="margin-top:8px">Full, unopened packages go in the first box only. For one opened bottle or box, pick about how much is left, or type the exact count. Controlled drugs need the exact count: count what is in the opened package and type that number, with how many a full one holds.</p></div>`};
-const delCard=()=>`<div class="card noprint"><h2>Remove a carton entered by mistake</h2><p class="note">For a carton that was scanned twice, scanned for the wrong clinic or stock type, or should not be on the record. A carton that was used, wasted or returned is closed out on Use and waste, not removed here. Every removal is kept in the log with its reason.</p>
+const delCard=()=>`<div class="card noprint"><h2>Remove a carton entered by mistake</h2><p class="note">For a carton that was scanned twice, scanned for the wrong clinic or stock type, or should not be on the record. A carton that was used, wasted or returned is closed out on Check out, not removed here. Every removal is kept in the log with its reason.</p>
   <div class="row"><label>Serial number (scan or type)<input id="delSer" class="mono" value="${esc(ui.delSer||'')}" autocomplete="off" style="width:260px"></label><label>Reason<input id="delWhy" value="${esc(ui.delWhy||'')}" placeholder="Scanned twice" autocomplete="off" style="width:240px"></label><button data-act="pkDel">${ui.delArm?'Click again to remove':'Remove'}</button></div>${msg('del')}</div>`;
 // ---------- supplies: named from pick lists so every computer writes them the same way ----------
 const SUPCAT=['Syringe','Pen needle','Needle','Lancets','Test strips','Glucose meter','Control solution','Sharps container','Alcohol swabs','Spacer','Nebulizer supply','Ostomy supply','Bandage or dressing','Tape','Gloves','Thermometer','Blood pressure monitor','Vitamin or supplement','Over the counter drug','Prescription drug not in the FDA list','Other supply'];
@@ -1093,7 +1093,7 @@ V.count=()=>{
 
 V.outcomes=()=>{
   const here=inStock(ui.site).slice().sort((a,b)=>(a.exp||9e15)-(b.exp||9e15));
-  return `<div class="card"><h2>Use and waste at ${siteName(ui.site)}</h2><p class="note">Scan the package at the chair, or pick it from the list, and record what happened to it. This release holds no patient field. Tying the dose to a patient comes with the PA release, once hosting and access are settled.</p>
+  return `<div class="card"><h2>Check out at ${siteName(ui.site)}: used, wasted or returned</h2><p class="note">Scan the package at the chair, or pick it from the list, and record what happened to it. This release holds no patient field. Tying the dose to a patient comes with the PA release, once hosting and access are settled.</p>
   <div class="row"><label>Scan<input id="outScan" class="scan" placeholder="Scan the package, then Enter" autocomplete="off"></label>
   <label>Or pick<select id="outPick"><option value="">Choose a package</option>${here.map(p=>`<option value="${p.id}">${pname(p)}, lot ${esc(p.lot)}, serial ending ${esc(p.serial.slice(-4))}${p.source==='Buy and bill'?'':', '+esc(p.source)}</option>`).join('')}</select></label>
   <label>Outcome<select id="outWhat">${OUTCOMES.map(o=>`<option>${o}</option>`).join('')}</select></label>
@@ -1479,7 +1479,7 @@ function render(){
   {const np=document.getElementById('navPick'),src=document.getElementById(ph?'navRx':'nav');if(np&&src&&src.querySelectorAll){const want=ph?'rx':'cl';if(np.dataset.for!==want){np.dataset.for=want;np.innerHTML=[...src.querySelectorAll('a')].map(a=>'<option value="'+a.getAttribute('href').slice(1)+'">'+a.textContent+'</option>').join('')}np.value=v}}
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
-  document.title=({overview:'Overview',transfer:'Transfer',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Use and waste',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',manage:'Management',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
+  document.title=({overview:'Overview',transfer:'Transfer',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Check out',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',manage:'Management',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
   colTools(v);if(v==='items')itFilter();
   const ask=document.querySelector('#view [role=alertdialog]');if(ask){try{ask.scrollIntoView({block:'center'});ask.querySelector('button').focus({preventScroll:true})}catch(e){}return}
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
@@ -1521,7 +1521,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=44;
+const BUILD=45;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
