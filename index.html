@@ -163,7 +163,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v32</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Test build v33</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -718,7 +718,7 @@ V.rxstock=()=>{
 V.rxrecall=()=>{
   const q=ui.rxLot.trim().toUpperCase(), hits=q?RX.packages.filter(p=>p.lot.toUpperCase()===q):[];
   return `<div class="head"><div class="grow"><h1>Pharmacy recall search</h1><p class="sub">Searches the pharmacy record only. Clinic stock has its own recall search.</p></div></div>
-  <div class="card"><div class="row"><label>Lot number<input id="rxLot" class="mono" value="${esc(ui.rxLot)}" placeholder="Lot on the recall notice"></label><button class="pri" data-act="rxFind">Search</button>${hits.some(p=>p.status!=='Recalled')?'<button data-act="rxRecallAll">Mark all '+hits.length+' as recalled</button>':''}</div>${msg('rxr')}
+  <div class="card"><div class="row"><label>Lot number from the recall notice<input id="rxLot" class="mono" value="${esc(ui.rxLot)}" placeholder="Type the lot" style="width:260px"></label><button class="pri" data-act="rxFind">Search</button>${hits.some(p=>p.status!=='Recalled')?'<button data-act="rxRecallAll">Mark all '+hits.length+' as recalled</button>':''}</div>${msg('rxr')}
    ${q?`<div class="tw" style="margin-top:12px"><table><tr><th>Product</th><th>NDC</th><th>Lot</th><th>Serial</th><th>Status</th><th>Received</th><th>Purchase order</th><th>Received from</th></tr>${hits.map(p=>`<tr><td>${iname(p.ndc)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${esc(p.serial)}</td><td>${rxChip(p.status)}</td><td>${fmtDT(p.received)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td></tr>`).join('')||'<tr><td colspan="8">No carton with that lot was received into the pharmacy record. Dispensed cartons must be traced in Rx30.</td></tr>'}</table></div>`:''}</div>`};
 V.rxlog=()=>`<div class="head"><div class="grow"><h1>Pharmacy log</h1><p class="sub">Every action on the pharmacy record.</p></div></div><div class="card"><div class="tw"><table><tr><th>When</th><th>Action</th><th>Detail</th></tr>${RX.log.slice(0,200).map(l=>`<tr><td>${fmtDT(l.t)}</td><td>${esc(l.act)}</td><td class="w">${esc(l.det)}</td></tr>`).join('')||'<tr><td colspan="3">Nothing logged yet.</td></tr>'}</table></div></div>`;
 // ---------- orders: what the distributor confirmed ----------
@@ -1337,7 +1337,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=32;
+const BUILD=33;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();location.replace(location.pathname+'?v='+Date.now()+location.hash)});
