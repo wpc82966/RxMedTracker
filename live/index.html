@@ -168,7 +168,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 11 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 12 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
@@ -939,7 +939,7 @@ function fillCountSheet(files){const td=new TextDecoder(),te=new TextEncoder(),g
   const ssx=get('xl/sharedStrings.xml'),ss=ssx?[...ssx.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>[...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x=>xUn(x[1])).join('')):[];
   const CELL=/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g,txt=(attr,inner)=>{if(inner==null)return '';const t=(/\bt="([^"]*)"/.exec(attr)||[])[1];if(t==='inlineStr')return [...inner.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x=>xUn(x[1])).join('');const v=(/<v>([\s\S]*?)<\/v>/.exec(inner)||[])[1];if(v==null)return '';return t==='s'?(ss[+v]||''):xUn(v)};
   const grid=x=>{const g={};for(const m of x.matchAll(CELL)){(g[m[2]]=g[m[2]]||{})[m[1]]=txt(m[3],m[4])}return g};
-  const L=grid(get(pl)),col=c=>Object.keys(L).map(Number).filter(r=>r>1).sort((a,b)=>a-b).map(r=>(L[r][c]||'').trim()).filter(Boolean),locs=col('A'),owns=col('D'),conds=col('F');
+  const L=grid(get(pl)),col=c=>{const o=[];for(let r=2;L[r]&&(L[r][c]||'').trim();r++)o.push(L[r][c].trim());return o},locs=col('A'),owns=col('D'),conds=col('F');
   let cx=get(pc);const head=grid(cx.slice(0,cx.indexOf('</row>')+6))[1]||{};if(!/location/i.test(head.A||'')||!/ndc/i.test(head.D||'')||!/qty/i.test(head.I||'')||!locs.length)throw new Error('notsheet');
   const unit={};if(pk&&get(pk)){const K=grid(get(pk));Object.keys(K).forEach(r=>{const k=K[r];if(+r>1&&k.C&&k.E)unit[(k.B||'').trim()+'|'+String(k.C).replace(/\D/g,'').padStart(11,'0')]=k.E.trim()})}
   const pick=(list,want,rx)=>list.includes(want)?want:(list.find(x=>rx.test(x))||want);
@@ -947,23 +947,40 @@ function fillCountSheet(files){const td=new TextDecoder(),te=new TextEncoder(),g
   rows.sort((a,b)=>{const ia=locs.indexOf(a.loc),ib=locs.indexOf(b.loc);return (ia<0?99:ia)-(ib<0?99:ib)||a.loc.localeCompare(b.loc)||a.name.localeCompare(b.name)||a.lot.localeCompare(b.lot)});
   // rows already on the sheet
   const RX2=/<row\b[^>]*\br="(\d+)"[^>]*>[\s\S]*?<\/row>/g,have=new Map();let lastRow=1,lastUsed=1;for(const m of cx.matchAll(RX2)){const r=+m[1];have.set(r,m[0]);if(r>lastRow)lastRow=r;if(r>1){const g=grid(m[0])[r]||{};if((g.A||'').trim()||(g.D||'').trim()||(g.I||'').trim())lastUsed=r}}
-  const pattern=have.get(2);if(!pattern)throw new Error('notsheet');
-  const clone=r=>pattern.replace(/(<row\b[^>]*\br=")2"/,'$1'+r+'"').replace(/(<c r="[A-Z]+)2"/g,'$1'+r+'"').replace(/<f>([\s\S]*?)<\/f>/g,(m,f)=>'<f>'+f.replace(/(^|[^$A-Za-z!'])([A-S])2(?![0-9])/g,'$1$2'+r)+'</f>');
+  let pattern=have.get(2);if(!pattern)throw new Error('notsheet');
+  const shiftSeg=(seg,d)=>seg.replace(/(^|[^A-Za-z0-9_$.])(\$?[A-Z]{1,3})(\d+)(?![0-9A-Za-z_(])/g,(m,pre,c,row)=>pre+c+(+row+d)),shiftF=(f,d)=>{let q=false;return f.split(/("|&quot;)/).map(seg=>{if(seg==='"'||seg==='&quot;'){q=!q;return seg}return q?seg:shiftSeg(seg,d)}).join('')};
+  // Excel stores a filled-down formula once and points the rows below at it. Write the row's formulas out in full before copying the row.
+  const plainRow=(sheet,xml,n)=>xml.replace(/<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/g,(m,a,inner)=>{if(!/\bt="shared"/.test(a))return m;if(inner&&inner.trim())return '<f>'+inner+'</f>';const si=(/\bsi="(\d+)"/.exec(a)||[])[1],mm=new RegExp('<c r="[A-Z]+(\\d+)"[^>]*>\\s*<f\\b[^>]*\\bsi="'+si+'"[^>]*>([^<]+)</f>').exec(sheet);return mm?'<f>'+shiftF(mm[2],n-(+mm[1]))+'</f>':m});
+  const cloneRow=(xml,from,to)=>xml.replace(new RegExp('(<row\\b[^>]*\\br=")'+from+'"'),'$1'+to+'"').replace(new RegExp('(<c r="[A-Z]+)'+from+'"','g'),'$1'+to+'"').replace(/<f\b([^>\/]*)>([\s\S]*?)<\/f>/g,(m,a,f)=>'<f'+a+'>'+shiftF(f,to-from)+'</f>'),clone=r=>cloneRow(pattern,2,r);pattern=plainRow(cx,pattern,2);
   const serial=ms=>{const d=new Date(ms);return Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(1899,11,30))/864e5)};
   const setCell=(xml,c,r,val)=>{if(val===''||val==null)return xml;const re=new RegExp('<c r="'+c+r+'"([^>]*?)(?:/>|>[\\s\\S]*?</c>)'),m=re.exec(xml),s=m?(/\bs="(\d+)"/.exec(m[1])||[])[1]:null,sa=s!=null?' s="'+s+'"':'';
     const cell=typeof val==='number'?'<c r="'+c+r+'"'+sa+'><v>'+val+'</v></c>':'<c r="'+c+r+'"'+sa+' t="inlineStr"><is><t xml:space="preserve">'+xEsc(val)+'</t></is></c>';
     if(m)return xml.replace(re,()=>cell);const n=colNum(c);let at=-1;for(const x of xml.matchAll(/<c r="([A-Z]+)\d+"/g)){if(colNum(x[1])>n){at=x.index;break}}
     if(at<0){const e=xml.lastIndexOf('</row>');return e<0?xml.replace(/\/>\s*$/,'>'+cell+'</row>'):xml.slice(0,e)+cell+xml.slice(e)}return xml.slice(0,at)+cell+xml.slice(at)};
+  // a location with stock that the workbook does not list yet (a new clinic) is added to the Lists tab and the Summary tab, so nothing counted is left out of the totals
+  const rowOf=(x,n)=>{const m=new RegExp('<row\\b[^>]*\\br="'+n+'"[^>]*(?:/>|>[\\s\\S]*?</row>)').exec(x);return m?m[0]:null},putRow=(x,n,xml)=>{const old=rowOf(x,n);if(old)return x.replace(old,()=>xml);let at=-1;for(const m of x.matchAll(/<row\b[^>]*\br="(\d+)"/g)){if(+m[1]>n){at=m.index;break}}if(at<0)at=x.indexOf('</sheetData>');return at<0?x:x.slice(0,at)+xml+x.slice(at)};
+  const addedLocs=[],ps=pathOf('Summary');let lx=get(pl),sx=ps?get(ps):null;
+  [...new Set(rows.map(x=>x.loc))].filter(l=>!locs.includes(l)).forEach(loc=>{const last=locs.length+1,n=last+1;if((L[n]&&((L[n].A||'').trim()||(L[n].B||'').trim())))return;
+    const ent=(L[last].B||'CFRC').trim()==='JoseyKay'?'CFRC':'CFRC';let row=rowOf(lx,n)||cloneRow(rowOf(lx,last)||'<row r="'+last+'"></row>',last,n).replace(/<c r="[C-Z][A-Z]*\d+"[^>]*(?:\/>|>[\s\S]*?<\/c>)/g,'');
+    row=row.replace(/<c r="[AB]\d+"([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g,(m,a)=>'<c r="'+/r="([AB])/.exec(m)[1]+n+'"'+((/\bs="\d+"/.exec(a)||[''])[0]?' '+/\bs="\d+"/.exec(a)[0]:'')+'/>');
+    row=setCell(setCell(row,'A',n,loc),'B',n,ent);lx=putRow(lx,n,row);L[n]={A:loc,B:ent};locs.push(loc);rows.forEach(x=>{if(x.loc===loc){x.ent=ent;x.unit=unit[ent+'|'+x.ndc]||'Package'}});
+    cx=cx.replace(new RegExp('(Lists!\\$A\\$2:\\$A\\$)'+last+'(?![0-9])','g'),'$1'+n);
+    if(sx){const G=grid(sx),sr=Object.keys(G).map(Number).filter(q=>locs.includes((G[q].B||'').trim())),f0=Math.min(...sr),l0=Math.max(...sr),t=l0+1;if(sr.length&&!(G[t]&&Object.values(G[t]).some(v=>String(v).trim()))){
+      let nr=cloneRow(plainRow(sx,rowOf(sx,l0),l0),l0,t).replace(/<v>[\s\S]*?<\/v>/g,'');nr=setCell(setCell(nr,'A',t,ent),'B',t,loc);sx=putRow(sx,t,nr);
+      sx=sx.replace(/<f\b([^>\/]*)>([\s\S]*?)<\/f>/g,(m,a,f)=>'<f'+a+'>'+f.replace(new RegExp('(\\$?[A-Z]+\\$?)'+f0+':(\\$?[A-Z]+\\$?)'+l0+'(?![0-9])','g'),'$1'+f0+':$2'+t)+'</f>')}}
+    addedLocs.push(loc)});
+  if(addedLocs.length){put(pl,lx);if(sx)put(ps,sx)}
+  rows.sort((a,b)=>{const ia=locs.indexOf(a.loc),ib=locs.indexOf(b.loc);return (ia<0?99:ia)-(ib<0?99:ib)||a.loc.localeCompare(b.loc)||a.name.localeCompare(b.name)||a.lot.localeCompare(b.lot)});
   let r=lastUsed+1;const edits=new Map(),added=[];
   rows.forEach(x=>{let xml=have.get(r)||clone(r);[['A',x.loc],['D',x.ndc],['E',x.name],['F',x.own],['G',x.cond],['H',x.unit],['I',x.qty],['J',x.lot],['K',x.exp?serial(x.exp):''],['L','App scan'],['N',x.notes]].forEach(([c,v])=>{xml=setCell(xml,c,r,v)});if(have.has(r))edits.set(r,xml);else added.push(xml);r++});
   const newLast=Math.max(lastRow,r-1);
   cx=cx.replace(RX2,(m,n)=>edits.get(+n)||m);if(added.length){const e=cx.lastIndexOf('</row>')+6;cx=cx.slice(0,e)+added.join('')+cx.slice(e)}
   if(newLast>lastRow){const a=new RegExp('((?:sqref|ref)="[A-Z]+\\d+:[A-Z]+)'+lastRow+'"','g');cx=cx.replace(a,'$1'+newLast+'"');const bump=t=>t.replace(new RegExp('(\\$[A-Z]+\\$)'+lastRow+'(?![0-9])','g'),'$1'+newLast);
-    files.forEach(f=>{if(/^xl\/worksheets\/[^/]+\.xml$/.test(f.name)&&f.name!==pc){const t=td.decode(f.bytes);if(t.includes('Count!'))f.bytes=te.encode(t.replace(/<f>([\s\S]*?)<\/f>/g,(m,q)=>'<f>'+bump(q)+'</f>'))}});
+    files.forEach(f=>{if(/^xl\/worksheets\/[^/]+\.xml$/.test(f.name)&&f.name!==pc){const t=td.decode(f.bytes);if(t.includes('Count!'))f.bytes=te.encode(t.replace(/<f\b([^>\/]*)>([\s\S]*?)<\/f>/g,(m,a,q)=>'<f'+a+'>'+bump(q)+'</f>'))}});
     put('xl/workbook.xml',wb.replace(/<definedName\b[^>]*>[^<]*Count[^<]*<\/definedName>/g,m=>bump(m)))}
   put(pc,cx);let w2=get('xl/workbook.xml');w2=/<calcPr\b/.test(w2)?w2.replace(/<calcPr\b([^>]*?)\/?>/,(m,a)=>'<calcPr'+a.replace(/\s*fullCalcOnLoad="[^"]*"/,'')+' fullCalcOnLoad="1"/>').replace(/<\/calcPr>/,''):w2.replace(/<\/workbook>/,'<calcPr fullCalcOnLoad="1"/></workbook>');put('xl/workbook.xml',w2);
   const by={};rows.forEach(x=>{by[x.loc]=(by[x.loc]||0)+1});
-  return {bytes:zipStore(files),lines:rows.length,cartons:rows.reduce((a,x)=>a+x.n,0),by,first:lastUsed+1,off:[...new Set(rows.map(x=>x.loc).filter(l=>!locs.includes(l)))],noNdc:rows.filter(x=>!/^\d{11}$/.test(x.ndc)).length,expired:rows.filter(x=>/expired/i.test(x.cond)).length}}
+  return {bytes:zipStore(files),lines:rows.length,cartons:rows.reduce((a,x)=>a+x.n,0),by,first:lastUsed+1,off:[...new Set(rows.map(x=>x.loc).filter(l=>!locs.includes(l)))],addedLocs,noNdc:rows.filter(x=>!/^\d{11}$/.test(x.ndc)).length,expired:rows.filter(x=>/expired/i.test(x.cond)).length}}
 function copyText(text){try{navigator.clipboard.writeText(text);return true}catch(e){return false}}
 V.backup=()=>`<div class="head"><div class="grow"><h1>Backup</h1><p class="sub">This version saves to the shared database. A backup file is an extra copy of the whole record as it stands now.</p></div></div>
   <div class="tiles"><div class="tile"><b>${S.packages.length}</b><span>clinic cartons on record</span></div><div class="tile"><b>${RX.packages.length}</b><span>pharmacy cartons on record</span></div><div class="tile"><b>${S.pos.filter(o=>o.lines.length).length}</b><span>orders on file</span></div></div>
@@ -1425,7 +1442,7 @@ document.getElementById('view').addEventListener('change',e=>{const id=e.target.
   if(id==='csPick'){const f=e.target.files&&e.target.files[0];if(!f)return;ui.msg={};say('cs','warn','Filling the count sheet...');render();
     f.arrayBuffer().then(unzipAll).then(files=>{const o=fillCountSheet(files);if(!o.lines){say('cs','bad','Nothing is on hand in the record yet, so there is nothing to fill in.');return render()}
       const ok=giveFile('Drug Inventory Count Sheet '+day8(now())+' from Rx Meds Tracker.xlsx',o.bytes,XLSX);(ui.mode==='pharmacy'?rxLog:log)('Finance count sheet filled',o.lines+' lines from '+o.cartons+' entries');save();rxSave();
-      say('cs',ok?(o.off.length?'warn':'ok'):'bad',ok?'Saved to your Downloads folder: '+o.lines+' lines starting at row '+o.first+' of the Count tab ('+Object.keys(o.by).map(k=>k+' '+o.by[k]).join(', ')+').'+(o.expired?' '+o.expired+' are past their expiration and marked Expired, so they carry no value.':'')+(o.noNdc?' '+o.noNdc+' are supplies with no NDC, so they will show as not costed.':'')+(o.off.length?' Check these locations: '+o.off.join(', ')+' are not in the Location list on the Lists tab, so the Summary will not pick them up until they are added there.':'')+' Open it in Excel and the values calculate.':'The file could not be saved.');render()})
+      say('cs',ok?(o.off.length?'warn':'ok'):'bad',ok?'Saved to your Downloads folder: '+o.lines+' lines starting at row '+o.first+' of the Count tab ('+Object.keys(o.by).map(k=>k+' '+o.by[k]).join(', ')+').'+(o.expired?' '+o.expired+' are past their expiration and marked Expired, so they carry no value.':'')+(o.noNdc?' '+o.noNdc+' are supplies with no NDC, so they will show as not costed.':'')+(o.addedLocs.length?' '+o.addedLocs.join(' and ')+' was not in the workbook, so it was added to the Lists tab under CFRC and to the Summary tab. Finance can change its entity on the Lists tab.':'')+(o.off.length?' Check these locations: '+o.off.join(', ')+' are not in the Location list on the Lists tab, so the Summary will not pick them up until they are added there.':'')+' Open it in Excel and the values calculate.':'The file could not be saved.');render()})
      .catch(err=>{say('cs','bad',err&&err.message==='notsheet'?'That file is not the Drug Inventory Count Sheet. It needs the Count, Cost Lookup and Lists tabs. Nothing was saved.':'That file could not be read. Choose the count sheet saved as an Excel workbook (.xlsx). Nothing was saved.');render()});return}
   if(id==='bkPick'){const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const j=readBackup(rd.result);ui.msg={};ui.bkArm=false;if(!j){ui.bkPend=null;say('bkr','bad','That file is not a backup from this app. Nothing was changed.')}else ui.bkPend={j,made:j.made,nc:j.clinic.packages.length,nr:j.pharmacy.packages.length};render()};rd.onerror=()=>{say('bkr','bad','That file could not be read.');render()};rd.readAsText(f);return}
   if(id==='manFile'){const f=e.target.files&&e.target.files[0];if(!f)return;const key=cur()==='manifests'?'man':'ci';const rd=new FileReader();rd.onload=()=>{const r=loadManFile(rd.result);ui.msg={};say(key,r[0],r[1]);save();render()};rd.onerror=()=>{say(key,'bad','That file could not be read.');render()};rd.readAsText(f);return}
@@ -1454,7 +1471,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=11;const BASEBUILD=37;
+const BUILD=12;const BASEBUILD=38;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
