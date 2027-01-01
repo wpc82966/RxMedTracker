@@ -171,13 +171,13 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 28 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 29 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
   <label class="navpick">Screen<select id="navPick" aria-label="Go to screen"></select></label>
   <nav id="nav" aria-label="Clinic screens">
-    <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#transfer">Transfer</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
+    <a href="#overview">Overview</a><a href="#nurse">Nurse station</a><a href="#orders">Orders</a><a href="#receive">Check in</a><a href="#summary">Check in summary</a><a href="#manifests">Manifests</a><a href="#checkin">Clinic check in</a><a href="#transfer">Transfer</a><a href="#stock">Stock</a><a href="#opening">Opening inventory</a>
     <a href="#count">Weekly count</a><a href="#outcomes">Check out</a><a href="#samples">Sample log</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#manage">Costs and value</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#log">Log</a>
   </nav>
   <nav id="navRx" aria-label="Pharmacy screens" hidden>
@@ -1499,7 +1499,7 @@ function render(){
   {const np=document.getElementById('navPick'),src=document.getElementById(ph?'navRx':'nav');if(np&&src&&src.querySelectorAll){const want=ph?'rx':'cl';if(np.dataset.for!==want){np.dataset.for=want;np.innerHTML=[...src.querySelectorAll('a')].map(a=>'<option value="'+a.getAttribute('href').slice(1)+'">'+a.textContent+'</option>').join('')}np.value=v}}
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
-  document.title=({overview:'Overview',transfer:'Transfer',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Check out',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',staff:'Staff',manage:'Costs and value',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
+  document.title=({overview:'Overview',nurse:'Nurse station',transfer:'Transfer',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Check out',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',staff:'Staff',manage:'Costs and value',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
   colTools(v);if(v==='items')itFilter();
   const ask=document.querySelector('#view [role=alertdialog]');if(ask){try{ask.scrollIntoView({block:'center'});ask.querySelector('button').focus({preventScroll:true})}catch(e){}return}
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
@@ -1507,7 +1507,7 @@ function render(){
 }
 document.getElementById('view').addEventListener('click',e=>{const cs=e.target.closest('[data-colset]');if(cs){const v=cur();if(cs.dataset.colset==='all')PREF[v]=[];else delete PREF[v];savePref();render();return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();rxSave();if(location.hash===h)render()});
-document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',xfScan:'xfAdd',cntScan:'cntScan',outScan:'outSave',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind',opScan:'opAdd',mgPw:'mgUnlock'}[e.target.id];if(e.target.id==='tagIn'||e.target.id==='opTag'){e.preventDefault();const sb=document.querySelector('#view input.scan');if(sb)sb.focus();return}if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
+document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',xfScan:'xfAdd',cntScan:'cntScan',outScan:'outSave',nsScan:'nsOut',nsDose:'nsAdd',nsN:'nsAdd',nsWaste:'nsWaste',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind',opScan:'opAdd',mgPw:'mgUnlock'}[e.target.id];if(e.target.id==='tagIn'||e.target.id==='opTag'){e.preventDefault();const sb=document.querySelector('#view input.scan');if(sb)sb.focus();return}if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
   if(id==='csPick'){const f=e.target.files&&e.target.files[0];if(!f)return;ui.msg={};say('cs','warn','Filling the count sheet...');render();
     f.arrayBuffer().then(unzipAll).then(files=>{const o=fillCountSheet(files);if(!o.lines){say('cs','bad','Nothing is on hand in the record yet, so there is nothing to fill in.');return render()}
@@ -1522,7 +1522,7 @@ document.getElementById('view').addEventListener('change',e=>{const id=e.target.
 // ---------- handheld scanner support ----------
 // A scanner in keyboard mode types the code. The separator inside a GS1 code (character 29) arrives as Ctrl+] and a browser
 // drops it, so it is caught here and put into the box. A scan also adds itself when it stops arriving, for scanners that send no Enter.
-const SCAN_ACT={rcvScan:'rcv',ciScan:'ci',cntScan:'cntScan',rxScan:'rxRcv',opScan:'opAdd',xfScan:'xfAdd'};
+const SCAN_ACT={nsScan:'nsOut',rcvScan:'rcv',ciScan:'ci',cntScan:'cntScan',rxScan:'rxRcv',opScan:'opAdd',xfScan:'xfAdd'};
 const isGS=e=>(e.ctrlKey&&(e.key===']'||e.code==='BracketRight'))||e.key==='\x1d'||e.keyCode===29;
 function putGS(el){const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+'\x1d'+el.value.slice(b);try{el.setSelectionRange(a+1,a+1)}catch(x){}}
 let burst={id:'',t0:0,last:0,n:0,timer:0}, scRec=null, scTimer=0;
@@ -1538,10 +1538,10 @@ document.getElementById('view').addEventListener('keydown',e=>{const el=e.target
   if(isGS(e)){e.preventDefault();putGS(el);el.dispatchEvent(new Event('input',{bubbles:true}))}},true);
 document.getElementById('view').addEventListener('input',e=>{const el=e.target,act=SCAN_ACT[el.id];if(!act)return;const t=performance.now();
   if(burst.id!==el.id||t-burst.last>120)burst={id:el.id,t0:t,last:t,n:0,timer:0};burst.n++;burst.last=t;clearTimeout(burst.timer);
-  burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
+  burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={nsScan:'nurse',rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=28;const BASEBUILD=46;
+const BUILD=29;const BASEBUILD=46;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1573,7 +1573,10 @@ function liveRows(){
   S.manifests.forEach(m=>out.manifests.set(m.id,{id:m.id,to_site:m.to,removed:false,data:Object.assign({},m,{pk:[]})}));
   S.pos.forEach(o=>out.orders.set(o.id,{id:o.id,removed:false,data:o}));
   (S.custom||[]).forEach(i=>out.items.set(i.ndc,{code:i.ndc,removed:false,needs_review:!!i.review,data:i}));
-  out.settings.set('clinic',{key:'clinic',data:{cur:S.cur||'',lines:S.lines||[],orderedAt:S.orderedAt||null,counts:S.counts||[]}});
+  out.settings.set('clinic',{key:'clinic',data:{cur:S.cur||'',lines:[],orderedAt:S.orderedAt||null,counts:S.counts||[]}});
+  (S.lines||[]).forEach(l=>out.settings.set('dose:'+l.id,{key:'dose:'+l.id,data:l}));
+  Object.keys(nd().done).forEach(k=>out.settings.set('nd:'+k,{key:'nd:'+k,data:nd().done[k]}));Object.keys(nd().ord).forEach(k=>out.settings.set('ndord:'+k,{key:'ndord:'+k,data:nd().ord[k]}));
+  LIVE.snap.settings.forEach((v,k)=>{if(k.startsWith('dose:')&&!out.settings.has(k))out.settings.set(k,{key:k,data:{id:k.slice(5),removed:true}})});   // a dose taken off the list stays in the database, marked removed
   out.settings.set('cartongtin',{key:'cartongtin',data:[...CARTONGTIN].sort()});
   return out}
 // ---------- sending changes ----------
@@ -1624,7 +1627,9 @@ function liveApplyRow(t,row){const key=LTBL[t],id=row[key];
   else if(t==='orders'){const i=S.pos.findIndex(o=>o.id===id);if(row.removed){if(i>=0)S.pos.splice(i,1);LIVE.snap.orders.delete(id);return}if(i>=0)S.pos[i]=row.data;else S.pos.push(row.data)}
   else if(t==='items'){if(row.removed)return;S.custom=S.custom||[];const i=S.custom.findIndex(x=>x.ndc===id);if(i>=0)S.custom[i]=row.data;else S.custom.push(row.data);if(ITEM[id])Object.assign(ITEM[id],row.data,{custom:true});else addItem(Object.assign({},row.data));
     if(LIVE.wait&&LIVE.wait.length){const w=LIVE.wait;LIVE.wait=[];w.forEach(r=>liveApplyRow('cartons',r))}}
-  else if(t==='settings'){if(id==='clinic'&&row.data){S.cur=row.data.cur||'';S.lines=row.data.lines||[];S.orderedAt=row.data.orderedAt||null;S.counts=row.data.counts||[]}
+  else if(t==='settings'){if(id==='clinic'&&row.data){S.cur=row.data.cur||'';S.orderedAt=row.data.orderedAt||null;S.counts=row.data.counts||[]}
+    else if(id.startsWith('dose:')&&row.data){const l=row.data;S.lines=(S.lines||[]).filter(x=>x.id!==l.id);if(!l.removed&&l.site)S.lines.push(l)}
+    else if(id.startsWith('nd:')&&row.data)nd().done[id.slice(3)]=row.data;else if(id.startsWith('ndord:')&&row.data)nd().ord[id.slice(6)]=row.data
     else if(id==='cartongtin'&&Array.isArray(row.data))row.data.forEach(g=>CARTONGTIN.add(g))}}
 function liveRelink(){S.manifests.forEach(m=>{m.pk=S.packages.filter(p=>p.man===m.id).map(p=>p.id)});const r=liveRows();Object.keys(LTBL).forEach(t=>{LIVE.snap[t]=new Map([...r[t]].map(([id,row])=>[id,jstr(row)]))})}
 async function liveLoad(){dropCustom();S=empty();RX=rxSeed();S.seq=liveNewSeq();RX.seq=liveNewSeq();
@@ -1703,7 +1708,7 @@ async function liveBoot(){CS=csLoad()||csEmpty();RX=rxSeed();S=empty();const cfg
 
 // ---------- Staff screen: managers set permissions first, then send each invite by hand ----------
 LIVE.st={rows:null,status:{},msg:null,link:null,busy:''};
-VIEWS.push('staff');SHARED.push('staff');
+VIEWS.push('staff');SHARED.push('staff');VIEWS.push('nurse');
 const stDay=t=>{try{return new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}catch(e){return ''}};
 async function liveStaffLoad(){const st=LIVE.st;try{const a=await LIVE.sb.from('staff').select('*').order('full_name');if(a.error)throw a.error;st.rows=a.data||[];
     const b=await LIVE.sb.rpc('staff_status');st.status={};if(!b.error)(b.data||[]).forEach(r=>{st.status[r.email]=r})}
@@ -1807,6 +1812,105 @@ V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h
 const lcNum=t=>{const s=String(t||'').trim().replace(/[$,\s]/g,'');if(s==='')return null;const v=+s;return isFinite(v)&&v>=0&&v<1e8?Math.round(v*100)/100:NaN};
 ACT.lcInv=()=>{const C=LIVE.cost;if(!isMgr()||!C.loaded)return;const b=invBook(true);if(!b.cartons){C.msg=['bad','Nothing is on hand in the shared record yet.'];return}
   log('Inventory with values saved for Excel','By '+LIVE.name+', '+b.cartons+' cartons');C.msg=giveFile('Rx Meds Tracker inventory with values '+day8(now())+'.xlsx',b.bytes,XLSX)?['ok','Saved to your Downloads folder as an Excel file: '+b.cartons+' cartons on '+b.groups+' lines, every location and the pharmacy, with cost and value. It includes cost, so keep it in a finance folder.']:['bad','The file could not be saved.']};
+// ==================== Nurse station: scan out what is used, and next week's doses by Wednesday 3:00 pm ====================
+// No patient field anywhere: a dose line is a clinic, a day, a product and an amount.
+const nd=()=>S.nd||(S.nd={done:{},ord:{}});
+const ndAddDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return d.getTime()};
+const ndMon=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+const ndDue=mon=>{const d=new Date(ndAddDays(mon,-5));d.setHours(15,0,0,0);return d.getTime()};   // the Wednesday before, 3:00 pm
+const ndWeek=()=>{let m=ndAddDays(ndMon(now()),7);while(ndDue(m)<=now())m=ndAddDays(m,7);return m};   // the week whose deadline is still ahead
+const ndKey=m=>{const d=new Date(m);return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')};
+const ndWk=()=>{const w=ndWeek(),ok=[ndAddDays(w,-7),w,ndAddDays(w,7)];if(!ok.includes(ui.ndWk))ui.ndWk=w;return ui.ndWk};
+const ndLines=(wk,site)=>(S.lines||[]).filter(l=>l.date>=wk&&l.date<ndAddDays(wk,7)&&(!site||l.site===site)).sort((a,b)=>a.date-b.date||a.added-b.added);
+const ndSized=()=>PRODUCTS.filter(p=>ITEMS.some(i=>i.product===p&&i.mg>0));
+const ndOther=()=>ITEMS.filter(i=>!i.rx&&i.home!=='pharmacy'&&!i.supply&&!(i.mg>0)).sort((a,b)=>(a.product+a.pack).localeCompare(b.product+b.pack));
+const ndIsG=p=>Math.min(...ITEMS.filter(i=>i.product===p&&i.mg>0).map(i=>i.mg))>=1000;
+const ndAmt=l=>l.ndc?l.qty+(l.qty===1?' carton':' cartons'):(ndIsG(l.product)?(l.dose/1000)+' g':l.dose.toLocaleString()+' mg');
+const ndName=l=>l.ndc?(ITEM[l.ndc]?iname(l.ndc):esc(l.ndc)):esc(l.product);
+const ndDay=t=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(t).getDay()]+' '+fmtD(t).slice(0,5);
+const ndDone=(wk,site)=>{const d=nd().done[ndKey(wk)+':'+site];return d&&d.t?d:null};
+function ndAdd(need,l){if(l.ndc){const k=l.site+'|'+l.ndc;need[k]=(need[k]||0)+l.qty;return}const m=vialMix(l.product,l.dose);if(m)Object.keys(m.mix).forEach(mg=>{const it=ITEMS.find(i=>i.product===l.product&&i.mg==mg);if(it){const k=l.site+'|'+it.ndc;need[k]=(need[k]||0)+m.mix[mg]}})}
+// What to buy for a week: cartons the doses need, less buy and bill stock at that clinic, after setting aside what is still to be given before that week starts
+function ndNeed(wk){const need={},before={},t0=new Date(now()).setHours(0,0,0,0);ndLines(wk).forEach(l=>ndAdd(need,l));(S.lines||[]).filter(l=>l.date>=t0&&l.date<wk).forEach(l=>ndAdd(before,l));
+  return Object.keys(need).map(k=>{const [site,ndc]=k.split('|'),on=S.packages.filter(p=>p.ndc===ndc&&isBB(p)&&(p.status==='In stock'||p.status==='Awaiting check in')&&p.site===site).length,bf=before[k]||0;return {site,ndc,need:need[k],on,before:bf,buy:Math.max(0,need[k]-Math.max(0,on-bf))}})
+    .sort((a,b)=>SITES.findIndex(s=>s.id===a.site)-SITES.findIndex(s=>s.id===b.site)||(ITEM[a.ndc]?ITEM[a.ndc].product+ITEM[a.ndc].pack:a.ndc).localeCompare(ITEM[b.ndc]?ITEM[b.ndc].product+ITEM[b.ndc].pack:b.ndc))}
+const ndWeekBtns=()=>{const w=ndWeek(),cur=ndWk();return '<div class="btns" role="group" aria-label="Which week">'+[ndAddDays(w,-7),w,ndAddDays(w,7)].map(m=>`<button data-act="ndPick" data-wk="${m}"${m===cur?' class="pri" aria-pressed="true"':''}>Week of ${fmtD(m).slice(0,5)}</button>`).join('')+'</div>'};
+const ndDueChip=wk=>{const due=ndDue(wk),left=due-now(),o=nd().ord[ndKey(wk)];return (left>0?`<span class="chip ${left<864e5?'warn':'ok'}">Due ${ndDay(due)} by 3:00 pm</span>`:'<span class="chip bad">The deadline was '+ndDay(due)+' 3:00 pm. Anything added now is a late add.</span>')+(o&&o.t?' <span class="chip">Order placed '+fmtDT(o.t)+'</span>':'')};
+const ndLineRows=(ls,withSite,canDel)=>ls.map(l=>{const m=l.ndc?null:vialMix(l.product,l.dose),o=nd().ord[ndKey(ndMon(l.date))];return `<tr><td>${ndDay(l.date)}</td>${withSite?'<td>'+siteChip(l.site)+'</td>':''}<td>${ndName(l)}</td><td class="n">${ndAmt(l)}</td><td>${l.ndc?'':m?mixText(m):'No vial sizes on file'}</td><td class="n">${m&&m.waste?(ndIsG(l.product)?m.waste/1000+' g':m.waste.toLocaleString()+' mg'):''}</td><td>${o&&o.t&&l.added>o.t?'<span class="chip bad">Late add, not on the order</span>':l.added>ndDue(ndMon(l.date))?'<span class="chip warn">Added after the deadline</span>':''}</td><td>${esc(l.by||'')}</td>${canDel?`<td><button class="sm" data-act="ndDel" data-id="${esc(l.id)}">Remove</button></td>`:''}</tr>`}).join('');
+function nsFind(raw){const r=parseScan(raw);if(!r||r.error||!r.ndc)return {err:'That scan could not be read. Scan the square code on the carton again, or pick the carton from the list.'};
+  const all=S.packages.filter(p=>p.ndc===r.ndc),exact=all.find(p=>!p.noSerial&&r.serial&&p.serial===r.serial);if(exact)return {p:exact};
+  const lot=String(r.lot||'').toUpperCase(),loose=all.filter(p=>p.noSerial&&p.site===ui.site&&p.status==='In stock'&&lot&&String(p.lot||'').toUpperCase()===lot).sort((a,b)=>(a.exp||9e15)-(b.exp||9e15))[0];   // cartons loaded from a count sheet have no serial: match on product and lot
+  return loose?{p:loose}:{none:true,ndc:r.ndc}}
+V.nurse=()=>{const site=ui.site,sn=siteName(site),here=inStock(site).slice().sort((a,b)=>(a.exp||9e15)-(b.exp||9e15)),t0=new Date(now()).setHours(0,0,0,0),today=S.packages.filter(p=>p.out&&p.site===site&&p.out.t>=t0&&(p.status==='Used'||p.status==='Wasted')).sort((a,b)=>b.out.t-a.out.t);
+  const last=S.packages.find(p=>p.id===ui.nsLast&&p.out&&(p.status==='Used'||p.status==='Wasted')),wk=ndWk(),mine=ndLines(wk,site),done=ndDone(wk,site),days=[0,1,2,3,4,5].map(i=>ndAddDays(wk,i));
+  const byProd=group(here.slice().sort((a,b)=>(iname(a.ndc)+a.source).localeCompare(iname(b.ndc)+b.source)),p=>p.ndc+'|'+p.source);
+  return `<div class="head"><div class="grow"><h1>Nurse station: ${esc(sn)}</h1><p class="sub">Two jobs here. Scan each carton as you use it, and enter next week's doses by Wednesday 3:00 pm. No patient names or numbers go in this app. If you are at a different clinic today, change Working at, top left.</p></div></div>
+  <div class="card"><h2>1. Scan out what you use</h2><p class="note">Scan the square code on the carton. It is recorded as Used at ${esc(sn)} right away. If some of the vial was wasted, type the amount on the card that appears.</p>
+   <div class="scanrow"><input id="nsScan" class="scan" placeholder="Click here, then scan the carton" autocomplete="off" aria-label="Scan the carton you are using"><button class="pri" data-act="nsOut">Record as used</button></div>
+   <div class="row" style="margin-top:10px"><label>No code to scan? Pick the carton<select id="nsPick"><option value="">Choose a carton at ${esc(sn)}</option>${here.map(p=>`<option value="${esc(p.id)}">${esc(ITEM[p.ndc].product+' '+ITEM[p.ndc].pack)}, lot ${esc(p.lot)}${p.noSerial?'':', serial ending '+esc(String(p.serial).slice(-4))}${isBB(p)?'':', '+esc(p.source)}${p.tag?', tag '+esc(p.tag):''}</option>`).join('')}</select></label></div>${msg('ns')}
+   ${last?`<div class="msg ${last.status==='Used'?'ok':'warn'}" style="margin-top:12px"><b>Last carton: ${esc(last.status)}.</b> ${pname(last)}, lot <span class="mono">${esc(last.lot)}</span>${last.noSerial?'':', serial ending <span class="mono">'+esc(String(last.serial).slice(-4))+'</span>'}${last.out.waste!=null?', wasted '+esc(last.out.waste)+' mg':''}.
+     <div class="row" style="margin-top:8px"><label>Amount wasted, mg<input id="nsWaste" type="number" min="0" inputmode="decimal" style="width:130px" value="${last.out.waste!=null?esc(last.out.waste):''}"></label><button data-act="nsWaste">Save the waste</button>${last.status==='Used'?'<button data-act="nsAllWaste">The whole carton was wasted</button>':''}<button data-act="nsUndo">Undo, this was a mistake</button></div></div>`:''}
+   <p class="note" style="margin-top:10px">Scanned out today at ${esc(sn)}: <b>${today.length}</b>${today.length?' ('+group(today,p=>p.ndc).map(g=>g.length+' '+esc(ITEM[g[0].ndc].product)).join(', ')+')':''}. Expired, returned or recalled cartons are recorded on the Check out screen.</p></div>
+  <div class="card"><h2>2. Next week's doses</h2><p class="note">One line for each dose on the schedule: the day, the drug and the dose. If three people get the same dose on the same day, enter it once and put 3 in the last box. The app works out the vials.</p>
+   ${ndWeekBtns()}<p style="margin:10px 0">${ndDueChip(wk)} ${done?'<span class="chip ok">Marked complete by '+esc(done.by||'')+', '+fmtDT(done.t)+'</span>':'<span class="chip warn">Not marked complete yet</span>'}</p>
+   <div class="row"><label>Day<select id="nsDay">${days.map((d,i)=>`<option value="${d}"${(ui.nsDayI||0)===i?' selected':''}>${ndDay(d)}</option>`).join('')}</select></label>
+    <label>Drug<select id="nsProd"><optgroup label="Dosed in mg (grams for IVIG)">${ndSized().map(p=>`<option value="p:${esc(p)}"${ui.nsProd==='p:'+p?' selected':''}>${esc(p)}${ndIsG(p)?' (grams)':''}</option>`).join('')}</optgroup><optgroup label="Ordered by the carton">${ndOther().map(i=>`<option value="n:${esc(i.ndc)}"${ui.nsProd==='n:'+i.ndc?' selected':''}>${esc(i.product+' '+i.pack)} (cartons)</option>`).join('')}</optgroup></select></label>
+    <label>Dose in mg, or cartons<input id="nsDose" type="number" min="0" inputmode="decimal" style="width:150px"></label><label>How many at this dose<input id="nsN" type="number" min="1" max="30" value="1" style="width:110px"></label><button class="pri" data-act="nsAdd">Add</button></div>${msg('nd')}
+   <div class="tw" style="margin-top:10px"><table><tr><th>Day</th><th>Drug</th><th class="n">Dose</th><th>Vials, least waste</th><th class="n">Waste</th><th></th><th>Entered by</th><th></th></tr>${ndLineRows(mine,false,true)||'<tr><td colspan="8">No doses entered for this week at '+esc(sn)+'.</td></tr>'}</table></div>
+   <div class="btns" style="margin-top:12px">${done?'<button data-act="nsReopen">I need to change this list</button>':`<button class="pri" data-act="nsDone">${mine.length?'This list is complete for '+esc(sn):'Nothing is scheduled at '+esc(sn)+' this week'}</button>`}</div>
+   <p class="note" style="margin-top:10px">Marking the list complete tells the person placing the order that ${esc(sn)} is finished. Adding or removing a dose afterwards takes the mark off, so mark it again when you are done.</p></div>
+  <div class="card"><h2>On the shelf at ${esc(sn)}</h2><div class="tw"><table><tr><th>Drug</th><th>Stock type</th><th class="n">Cartons</th><th>Earliest expiration</th></tr>${byProd.map(g=>`<tr><td>${iname(g[0].ndc)}</td><td>${typeChip(g[0])}</td><td class="n">${g.length}</td><td>${expChip(g.slice().sort((a,b)=>(a.exp||9e15)-(b.exp||9e15))[0])}</td></tr>`).join('')||'<tr><td colspan="4">Nothing is in stock here.</td></tr>'}</table></div></div>`};
+Object.assign(ACT,{
+  ndPick(b){ui.ndWk=+b.dataset.wk},
+  nsOut(){const v=document.getElementById('nsScan').value,pick=document.getElementById('nsPick').value;let p=null;
+    if(v.trim()){const f=nsFind(v);if(f.err)return say('ns','bad',f.err);if(f.none)return say('ns','bad',(ITEM[f.ndc]?ITEM[f.ndc].product+' '+ITEM[f.ndc].pack:'That carton')+' is not on record. It was never checked in, so it cannot be scanned out. Tell the person who checks in deliveries, and set the carton aside or note it for them.');p=f.p}
+    else p=S.packages.find(x=>x.id===pick);
+    if(!p)return say('ns','bad','Scan a carton or pick one from the list first.');const nm=ITEM[p.ndc].product+' '+ITEM[p.ndc].pack;
+    if(p.status==='Awaiting check in')return say('ns','bad',nm+' is on its way to '+siteName(p.site)+' and has not been checked in there yet. It has to be checked in on the Clinic check in screen before it can be used.');
+    if(p.status!=='In stock')return say('ns','bad',nm+', lot '+p.lot+', is already recorded as '+p.status+(p.out?' on '+fmtDT(p.out.t):'')+'. If you just scanned it twice, nothing more is needed.');
+    if(p.site!==ui.site)return say('ns','bad',nm+' is on record at '+siteName(p.site)+', not '+siteName(ui.site)+'. If you are working at '+siteName(p.site)+' today, change Working at, top left. If the carton was moved here, it needs a transfer first.');
+    if(expState(p)==='bad')return say('ns','bad',nm+', lot '+p.lot+', is expired and cannot be recorded as used. Do not give it. Record it as Expired on the Check out screen.');
+    p.status='Used';p.out={t:now(),given:null,waste:null,by:LIVE.name||''};ui.nsLast=p.id;log('Used',nm+', NDC '+fmtNdc(p.ndc)+', lot '+p.lot+(p.noSerial?'':', serial '+p.serial)+', '+p.source+', scanned out at the nurse station');
+    say('ns',isBB(p)?'ok':'warn','Recorded as used: '+nm+'.'+(isBB(p)?'':' This is '+p.source+': bill the administration only, not the drug.'))},
+  nsWaste(){const p=S.packages.find(x=>x.id===ui.nsLast),v=document.getElementById('nsWaste').value;if(!p||!p.out)return;if(v===''||!(+v>=0))return say('ns','bad','Type the amount wasted in mg.');p.out.waste=+v;log('Waste recorded',ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', lot '+p.lot+', wasted '+v+' mg');say('ns','ok','Saved: '+v+' mg wasted.')},
+  nsAllWaste(){const p=S.packages.find(x=>x.id===ui.nsLast);if(!p||p.status!=='Used')return;p.status='Wasted';log('Wasted',ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', lot '+p.lot+', whole carton wasted, changed from Used at the nurse station');say('ns','warn','Changed to Wasted. The drug is not billable.')},
+  nsUndo(){const p=S.packages.find(x=>x.id===ui.nsLast);if(!p||!p.out)return;const was=p.status;p.status='In stock';delete p.out;ui.nsLast=null;log('Check out undone',ITEM[p.ndc].product+' '+ITEM[p.ndc].pack+', lot '+p.lot+(p.noSerial?'':', serial '+p.serial)+', put back In stock (was '+was+')');say('ns','ok','Undone. The carton is back in stock.')},
+  nsAdd(){const wk=ndWk(),site=ui.site,d=+document.getElementById('nsDay').value,pv=document.getElementById('nsProd').value,amt=+document.getElementById('nsDose').value,n=Math.round(+document.getElementById('nsN').value||1);
+    ui.nsDayI=Math.max(0,[0,1,2,3,4,5].findIndex(i=>ndAddDays(wk,i)===d));ui.nsProd=pv;
+    if(!(d>=wk&&d<ndAddDays(wk,7)))return say('nd','bad','Pick the day.');if(!pv)return say('nd','bad','Pick the drug.');if(!(amt>0))return say('nd','bad',pv[0]==='n'?'Type how many cartons.':'Type the dose.');if(!(n>=1&&n<=30))return say('nd','bad','How many at this dose must be between 1 and 30.');
+    const base={site,date:d,by:LIVE.name||''};let what;
+    if(pv[0]==='n'){const ndc=pv.slice(2);if(!ITEM[ndc])return say('nd','bad','Pick the drug.');if(amt!==Math.round(amt)||amt>500)return say('nd','bad','Cartons must be a whole number.');Object.assign(base,{ndc,qty:amt*n});what=ITEM[ndc].product+' '+ITEM[ndc].pack+', '+amt*n+(amt*n===1?' carton':' cartons');S.lines.push(Object.assign({id:'L'+(S.seq++),added:now()},base))}
+    else{const prod=pv.slice(2),g=ndIsG(prod),dose=g?Math.round(amt*1000):amt,sizes=ITEMS.filter(i=>i.product===prod&&i.mg>0).map(i=>i.mg);if(!sizes.length)return say('nd','bad','Pick the drug.');
+      if(dose>Math.max(...sizes)*40)return say('nd','bad','That dose looks too large for '+prod+(g?'. Type it in grams.':'. Check it and type it in mg.'));if(!g&&dose<Math.min(...sizes)/50)return say('nd','bad','That dose looks too small for '+prod+'. Type it in mg.');
+      for(let i=0;i<n;i++)S.lines.push(Object.assign({id:'L'+(S.seq++),added:now(),product:prod,dose},base));what=prod+' '+(g?amt+' g':amt+' mg')+(n>1?' x '+n:'')}
+    const k=ndKey(wk)+':'+site,was=ndDone(wk,site);if(was)nd().done[k]={t:0,by:LIVE.name||''};
+    log('Dose added',what+' at '+siteName(site)+' on '+fmtD(d)+', for the week of '+fmtD(wk));const late=now()>ndDue(wk);say('nd',late||was?'warn':'ok','Added: '+what+' on '+ndDay(d)+'.'+(late?' This is after the Wednesday 3:00 pm deadline, so tell the person who orders.':'')+(was?' The list is no longer marked complete. Mark it again when you are done.':''))},
+  ndDel(b){const l=(S.lines||[]).find(x=>x.id===b.dataset.id);if(!l)return;S.lines=S.lines.filter(x=>x.id!==l.id);const wk=ndMon(l.date),k=ndKey(wk)+':'+l.site,was=ndDone(wk,l.site);if(was)nd().done[k]={t:0,by:LIVE.name||''};
+    log('Dose removed',(l.ndc?(ITEM[l.ndc]?ITEM[l.ndc].product+' '+ITEM[l.ndc].pack:l.ndc)+', '+l.qty+' cartons':l.product+' '+l.dose+' mg')+' at '+siteName(l.site)+' on '+fmtD(l.date));say('nd','ok','Removed.'+(was?' The list is no longer marked complete.':''))},
+  nsDone(){const wk=ndWk(),site=ui.site,n=ndLines(wk,site).length;nd().done[ndKey(wk)+':'+site]={t:now(),by:LIVE.name||''};log('Dose list marked complete',siteName(site)+', week of '+fmtD(wk)+': '+(n?n+' doses':'nothing scheduled'));say('nd','ok','Thank you. '+siteName(site)+' is marked complete for the week of '+fmtD(wk)+'.')},
+  nsReopen(){const wk=ndWk(),site=ui.site;nd().done[ndKey(wk)+':'+site]={t:0,by:LIVE.name||''};log('Dose list reopened',siteName(site)+', week of '+fmtD(wk));say('nd','warn','The list is open again. Mark it complete when you are done.')},
+  ndPlaced(){const wk=ndWk(),rows=ndNeed(wk).filter(r=>r.buy>0);if(!rows.length)return say('ol','warn','There is nothing to order for that week, so no order was saved.');
+    const d=new Date(),base=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-CFRC';let id=base,k=2;while(S.pos.some(o=>o.id===id))id=base+'-'+(k++);
+    S.pos.unshift({id,acct:'CEN1',placed:now(),finished:null,shorts:[],contract:'',lines:rows.map(r=>({site:r.site,ndc:r.ndc,qty:r.buy}))});nd().ord[ndKey(wk)]={t:now(),by:LIVE.name||'',id};const n=rows.reduce((a,r)=>a+r.buy,0);
+    log('Order placed','Order '+id+' for the week of '+fmtD(wk)+': '+n+' cartons saved by clinic');say('ol','ok','Order '+id+' saved with '+n+' cartons by clinic. Change the account or the quantities on the Orders screen. When it arrives, pick it on the Check in screen. Any dose added after this is flagged as a late add.')},
+  ndSave(){const wk=ndWk(),rows=ndNeed(wk),ls=ndLines(wk),B=t=>({b:t});if(!ls.length)return say('ol','warn','No doses are entered for that week.');
+    const r1=[['Clinic','Drug','NDC (11 digits)','Cartons needed that week','On hand or on the way','Needed before that week','To order']].concat(rows.map(r=>[siteName(r.site),ITEM[r.ndc]?ITEM[r.ndc].product+' '+ITEM[r.ndc].pack:r.ndc,r.ndc,r.need,r.on,r.before,r.buy]));r1.push(['',B('Total'),'',{f:'SUM(D2:D'+(rows.length+1)+')'},'','',{f:'SUM(G2:G'+(rows.length+1)+')'}]);
+    const r2=[['Clinic','Day','Date','Drug','Dose','Vials, least waste','Waste','Entered by','Entered']].concat(ls.map(l=>{const m=l.ndc?null:vialMix(l.product,l.dose);return [siteName(l.site),ndDay(l.date).slice(0,3),{d:l.date},l.ndc?(ITEM[l.ndc]?ITEM[l.ndc].product+' '+ITEM[l.ndc].pack:l.ndc):l.product,ndAmt(l),m?mixText(m):'',m&&m.waste?m.waste+' mg':'',l.by||'',fmtDT(l.added)]}));
+    const r3=[['Clinic','Doses entered','Marked complete','By']].concat(SITES.map(s=>{const dn=ndDone(wk,s.id);return [s.name,ndLines(wk,s.id).length,dn?fmtDT(dn.t):'Not yet',dn?dn.by||'':'']}));
+    const ok=giveFile('Rx Meds Tracker order need week of '+day8(wk)+'.xlsx',makeXlsx([{name:'To order',rows:r1,freeze:1,widths:[18,40,16,22,22,22,12]},{name:'Doses',rows:r2,freeze:1,widths:[18,8,12,36,12,30,12,22,20]},{name:'Clinics',rows:r3,freeze:1,widths:[20,14,22,24]}]),XLSX);
+    log('Order need saved for Excel','Week of '+fmtD(wk)+', '+ls.length+' doses');say('ol',ok?'ok':'bad',ok?'Saved to your Downloads folder as an Excel file. It has no costs and no patient information in it.':'The file could not be saved.')}
+});
+// Order need: every clinic's doses for the week, who has finished, and what to buy
+V.order=()=>{const wk=ndWk(),ls=ndLines(wk),rows=ndNeed(wk),o=nd().ord[ndKey(wk)],wait=SITES.filter(s=>!ndDone(wk,s.id));
+  return `<div class="head"><div class="grow"><h1>Order need</h1><p class="sub">Nurses enter next week's doses on the Nurse station screen by Wednesday 3:00 pm. This screen adds them up for every clinic and shows what to buy.</p></div><div class="btns">${canDL()?'<button data-act="ndSave">Save for Excel</button>':''}</div></div>
+  <div class="card">${ndWeekBtns()}<p style="margin:10px 0">${ndDueChip(wk)}</p>${msg('ol')}
+   <div class="tw"><table><tr><th>Clinic</th><th class="n">Doses entered</th><th>List complete</th></tr>${SITES.map(s=>{const dn=ndDone(wk,s.id),n=ndLines(wk,s.id).length;return `<tr><td>${siteChip(s.id)}</td><td class="n">${n}</td><td>${dn?'<span class="chip ok">Complete</span> '+esc(dn.by||'')+', '+fmtDT(dn.t):n?'<span class="chip warn">Started, not marked complete</span>':'<span class="chip bad">Nothing entered yet</span>'}</td></tr>`}).join('')}</table></div>
+   ${wait.length?`<p class="note" style="margin-top:10px">Still waiting on ${wait.length} of ${SITES.length}: ${wait.map(s=>esc(s.name)).join(', ')}. A clinic with nothing scheduled should still mark its list complete.</p>`:'<p class="note" style="margin-top:10px">Every clinic has marked its list complete.</p>'}</div>
+  <div class="card"><h2>What to order for the week of ${fmtD(wk)}</h2><p class="note">Cartons the doses need, less buy and bill stock at that clinic or on its way there. Stock that doses entered for the days before that week will use up is set aside first. Patient Supply and other stock the clinic did not buy is not counted.</p>
+   <div class="tw"><table><tr><th>Clinic</th><th>Drug</th><th>NDC</th><th class="n">Needed</th><th class="n">On hand or on the way</th><th class="n">Needed before then</th><th class="n">To order</th></tr>
+   ${rows.map(r=>`<tr><td>${siteChip(r.site)}</td><td>${ITEM[r.ndc]?iname(r.ndc):esc(r.ndc)}</td><td class="mono">${fmtNdc(r.ndc)}</td><td class="n">${r.need}</td><td class="n">${r.on}</td><td class="n">${r.before||''}</td><td class="n">${r.buy?'<span class="chip warn">'+r.buy+'</span>':'<span class="chip ok">0</span>'}</td></tr>`).join('')||'<tr><td colspan="7">Nothing to order.</td></tr>'}</table></div>
+   <div class="row" style="margin-top:10px"><button class="pri" data-act="ndPlaced">Place this order and save it by clinic</button>${o&&o.t?`<span class="chip ok">Order ${esc(o.id||'')} placed ${fmtDT(o.t)} by ${esc(o.by||'')}</span>`:'<span class="chip warn">Order not placed yet</span>'}</div></div>
+  <div class="card"><h2>Doses entered for the week</h2><div class="tw"><table><tr><th>Day</th><th>Clinic</th><th>Drug</th><th class="n">Dose</th><th>Vials, least waste</th><th class="n">Waste</th><th></th><th>Entered by</th><th></th></tr>${ndLineRows(ls,true,true)||'<tr><td colspan="9">No doses entered for this week.</td></tr>'}</table></div></div>`};
 // the list of owned stock with no cost on file, as a sheet the pharmacy or clinic team can fill in from invoices. It holds no cost.
 function unpricedBook(){const r2d=v=>Math.round(v*100)/100,ncol=n=>/^\d{11}$/.test(n)?n:'Barcode '+(ITEM[n].gtin||''),nm=n=>ITEM[n].product+' '+ITEM[n].pack,B=t=>({b:t});
   const gs=group(costLines().filter(l=>l.c==null).sort((a,b)=>(COSTENT[a.ent]+'|'+nm(a.ndc)+'|'+a.ndc).localeCompare(COSTENT[b.ent]+'|'+nm(b.ndc)+'|'+b.ndc)),l=>l.ent+'|'+l.ndc);
