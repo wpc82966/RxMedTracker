@@ -171,7 +171,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 27 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 28 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
@@ -1541,7 +1541,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=27;const BASEBUILD=46;
+const BUILD=28;const BASEBUILD=46;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1785,7 +1785,7 @@ async function liveCostLoad(){const C=LIVE.cost;if(C.loading)return;C.loading=tr
   C.loaded=true;C.loading=false;if(cur()==='manage')render()}
 const cMsg=()=>{const m=LIVE.cost.msg;return m?`<div class="msg ${m[0]}" role="status">${esc(m[1])}</div>`:''};
 const qn=q=>String(Math.round(q*100)/100);
-V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h1>${t}</h1><p class="sub">${s}</p></div><div class="btns">${isMgr()&&canDL()?'<button class="pri" data-act="lcInv">Save inventory with values for Excel</button>':''}<button data-act="lcReload">Reload costs</button></div></div>`;
+V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h1>${t}</h1><p class="sub">${s}</p></div><div class="btns">${isMgr()&&canDL()?'<button class="pri" data-act="lcInv">Save inventory with values for Excel</button><button data-act="lcNone">Save unpriced list for Excel</button>':''}<button data-act="lcReload">Reload costs</button></div></div>`;
   if(!C.loaded){liveCostLoad();return '<div class="head"><div class="grow"><h1>Costs and value</h1></div></div><div class="card"><p class="note">Loading...</p></div>'}
   const lines=costLines(),byKey=group(lines.slice().sort((a,b)=>(a.ent+a.ndc).localeCompare(b.ent+b.ndc)),l=>l.ent+'|'+l.ndc).map(g=>({key:g[0].ent+'|'+g[0].ndc,ent:g[0].ent,ndc:g[0].ndc,q:g.reduce((a,l)=>a+l.q,0),c:g[0].c,v:g.reduce((a,l)=>a+(l.v||0),0)}));
   const nm=k=>iname(k.slice(k.indexOf('|')+1))+' <span class="mono" style="color:var(--mut)">'+esc(fmtNdc(k.slice(k.indexOf('|')+1)))+'</span>';
@@ -1807,6 +1807,18 @@ V.manage=()=>{const C=LIVE.cost,H=(t,s)=>`<div class="head"><div class="grow"><h
 const lcNum=t=>{const s=String(t||'').trim().replace(/[$,\s]/g,'');if(s==='')return null;const v=+s;return isFinite(v)&&v>=0&&v<1e8?Math.round(v*100)/100:NaN};
 ACT.lcInv=()=>{const C=LIVE.cost;if(!isMgr()||!C.loaded)return;const b=invBook(true);if(!b.cartons){C.msg=['bad','Nothing is on hand in the shared record yet.'];return}
   log('Inventory with values saved for Excel','By '+LIVE.name+', '+b.cartons+' cartons');C.msg=giveFile('Rx Meds Tracker inventory with values '+day8(now())+'.xlsx',b.bytes,XLSX)?['ok','Saved to your Downloads folder as an Excel file: '+b.cartons+' cartons on '+b.groups+' lines, every location and the pharmacy, with cost and value. It includes cost, so keep it in a finance folder.']:['bad','The file could not be saved.']};
+// the list of owned stock with no cost on file, as a sheet the pharmacy or clinic team can fill in from invoices. It holds no cost.
+function unpricedBook(){const r2d=v=>Math.round(v*100)/100,ncol=n=>/^\d{11}$/.test(n)?n:'Barcode '+(ITEM[n].gtin||''),nm=n=>ITEM[n].product+' '+ITEM[n].pack,B=t=>({b:t});
+  const gs=group(costLines().filter(l=>l.c==null).sort((a,b)=>(COSTENT[a.ent]+'|'+nm(a.ndc)+'|'+a.ndc).localeCompare(COSTENT[b.ent]+'|'+nm(b.ndc)+'|'+b.ndc)),l=>l.ent+'|'+l.ndc);
+  const rows=[['Where','NDC (11 digits)','Drug name / strength','Manufacturer','Packages in stock','Cost of one full package (type it here)','Invoice number or where the cost came from','Value at that cost']];
+  gs.forEach((g,i)=>{const n=g[0].ndc,r=i+2;rows.push([COSTENT[g[0].ent],ncol(n),nm(n),ITEM[n].mfr||'',r2d(g.reduce((a,l)=>a+l.q,0)),'','',{f:'IF(F'+r+'="","",ROUND(E'+r+'*F'+r+',2))',m:1}])});
+  if(gs.length)rows.push(['','',B('Total'),'',{f:'SUM(E2:E'+(gs.length+1)+')'},'','',{f:'SUM(H2:H'+(gs.length+1)+')',m:1}]);
+  const read=[[B('Rx Meds Tracker: owned stock with no cost on file')],['Saved '+fmtDT(now())+' from shared version '+BUILD+'.'],['This file has no costs or prices in it until someone types them. No patient information is in this file.'],[''],
+    [B('How to fill it in')],['On the Unpriced tab, type what one full package cost on the invoice, before tax and fees, in the cost column.'],['An opened package is counted as the part left, so 0.5 means half a bottle. Still type the cost of a full one.'],['If an item was free or has no invoice, type 0 and say why in the next column.'],['Send the file back to the manager. The costs are then typed on the Costs and value screen, which is the only place they are saved.'],[''],
+    [B('What is left out')],['Anything that already has a cost or an estimate on file.'],['Patient Supply, white bag, manufacturer supply and samples, because they are not owned.']];
+  return {bytes:makeXlsx([{name:'Unpriced',rows,freeze:1,widths:[24,18,48,26,16,24,34,16]},{name:'Read me',rows:read,widths:[110]}]),n:gs.length,q:r2d(gs.reduce((a,g)=>a+g.reduce((x,l)=>x+l.q,0),0))}}
+ACT.lcNone=()=>{const C=LIVE.cost;if(!isMgr()||!C.loaded)return;const b=unpricedBook();if(!b.n){C.msg=['ok','Every owned product in stock has a cost on file. There is nothing to list.'];return}
+  log('Unpriced list saved for Excel','By '+LIVE.name+', '+b.n+' products');C.msg=giveFile('Rx Meds Tracker unpriced stock '+day8(now())+'.xlsx',b.bytes,XLSX)?['ok','Saved to your Downloads folder as an Excel file: '+b.n+(b.n===1?' product':' products')+' with no cost on file, '+qn(b.q)+' packages. It has no costs in it, so it is safe to hand to the team to fill in.']:['bad','The file could not be saved.']};
 ACT.lcReload=()=>{LIVE.cost.msg=null;LIVE.cost.loaded=false};
 ACT.lcSave=()=>{const C=LIVE.cost;if(!isMgr())return;const up=[],del=[];let bad=0;
   document.querySelectorAll('#view input[data-lccost]').forEach(el=>{const k=el.dataset.lccost,v=lcNum(el.value),was=C.map.has(k)?C.map.get(k):null;if(Number.isNaN(v)){bad++;return}if(v===null){if(was!=null)del.push(k)}else if(v!==was)up.push({key:k,cost:v,basis:''})});
