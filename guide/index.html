@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rx Meds Tracker user guide</title>
+<style>
+:root{--ink:#14213d;--ink2:#4a5a75;--line:#d7deea;--bg:#f3f5f9;--card:#fff;--pri:#14213d;--acc:#1d4ed8;--ok:#15803d}
+*{box-sizing:border-box}html,body{margin:0}body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--pri);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline}
+header h1{font-size:20px;margin:0;font-weight:700}header span{font-size:14px;opacity:.85}header a{color:#fff;margin-left:auto;font-size:14px}
+.wrap{max-width:1560px;margin:0 auto;padding:16px 16px 40px}
+.chaps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chaps button{font:inherit;font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.chaps button[aria-current=true]{background:var(--pri);color:#fff;border-color:var(--pri)}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:1fr;grid-template-areas:"prog" "cap" "bar" "shot"}
+.prog{grid-area:prog}.cap{grid-area:cap}.bar{grid-area:bar}.shot{grid-area:shot}
+.shot{display:block;width:100%;height:auto;background:#e9edf4;aspect-ratio:1280/752;border-top:1px solid var(--line)}
+.cap{padding:16px 20px 18px}
+@media (min-width:1000px){.stage{grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr);grid-template-rows:auto 1fr auto;grid-template-areas:"prog prog" "shot cap" "shot bar"}.shot{border-top:0;border-right:1px solid var(--line);align-self:start}.bar{border-top:1px solid var(--line)}.cap p{font-size:20px}}
+.cap .meta{font-size:13px;font-weight:700;color:var(--acc);text-transform:none;margin:0 0 2px}
+.cap h2{font-size:22px;margin:0 0 8px;line-height:1.25}
+.cap p{font-size:19px;line-height:1.55;margin:0;max-width:70ch}
+.cap p span.on{background:#fff3c4;border-radius:4px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--line);background:#fafbfd}
+.bar button,.bar select{font:inherit;font-size:15px;min-height:42px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.bar button.pri{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:700;min-width:120px}
+.bar button:disabled{opacity:.45;cursor:default}.bar label{font-size:14px;color:var(--ink2);display:flex;gap:6px;align-items:center}
+.bar .count{width:100%;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.prog{height:6px;background:#e3e8f1}.prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.note{font-size:14px;color:var(--ink2);margin:14px 2px 0;max-width:80ch}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.all{display:none}
+@media (max-width:640px){.cap p{font-size:17px}.cap h2{font-size:19px}.bar .count{margin-left:0;width:100%}}
+@media print{header a,.chaps,.stage,.note.screen{display:none}.all{display:block}.all section{break-inside:avoid;margin:0 0 18px}.all img{width:100%;border:1px solid #bbb}.all h2{font-size:15pt;margin:0 0 4px}.all h3{font-size:12pt;margin:10px 0 4px}.all p{font-size:11pt;margin:4px 0 0}body{background:#fff}}
+</style></head><body>
+<header><h1>Rx Meds Tracker user guide</h1><span>Pictures with captions. Press Play to have it read aloud.</span><a href="../live/">Open the app</a></header>
+<div class="wrap">
+ <nav class="chaps" id="chaps" aria-label="Sections"></nav>
+ <div class="stage">
+  <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+  <img class="shot" id="shot" alt="">
+  <div class="cap" aria-live="polite"><p class="meta" id="meta"></p><h2 id="ttl"></h2><p id="say"></p></div>
+  <div class="bar">
+   <button id="prev">Back</button><button class="pri" id="play">Play</button><button id="next">Next</button>
+   <label><input type="checkbox" id="voiceOn" checked> Read aloud</label>
+   <label id="voiceLab">Voice <select id="voice"></select></label>
+   <label>Speed <select id="rate"><option value="0.85">Slower</option><option value="1" selected>Normal</option><option value="1.15">Faster</option></select></label>
+   <span class="count" id="count"></span>
+  </div>
+ </div>
+ <p class="note screen" id="tip">The voice is the one built into your browser, so nothing is recorded or downloaded. Microsoft Edge has the most natural voices. You can also use the left and right arrow keys, and the space bar to play or pause. To keep a paper copy, print this page.</p>
+ <div class="all" id="all"></div>
+</div>
+<script>
+const CH=[{"t": "Start here", "who": "Everyone", "first": 0}, {"t": "Orange City: a delivery arrives", "who": "Whoever receives deliveries at Orange City", "first": 3}, {"t": "At your clinic", "who": "Clinic staff", "first": 5}, {"t": "Nurses", "who": "Infusion nurses", "first": 9}, {"t": "Pharmacy", "who": "JoseyKay Pharmacy staff", "first": 14}, {"t": "Managers", "who": "Managers and the person who orders", "first": 15}, {"t": "If something goes wrong", "who": "Everyone", "first": 19}],ST=[{"c": 0, "img": "img/01_signin.jpg", "t": "Sign in", "say": "Open the link your manager sent you. Type your work email and your password, then click Sign in. If this is your first time, or you forgot your password, ask your manager for an invite link. Opening that link lets you set a password."}, {"c": 0, "img": "img/02_where.jpg", "t": "Tell the app where you are", "say": "If you move between locations, the app asks where you are working today. Click your clinic, or JoseyKay Pharmacy. Everything you scan is recorded at that location, so pick the right one."}, {"c": 0, "img": "img/03_menu.jpg", "t": "Finding your way around", "say": "The menu is down the left side. On a phone, it is a list at the top called Screen. Working at, near the top left, shows your location, and you can change it at any time. Most people only need two or three screens. This guide shows which ones."}, {"c": 1, "img": "img/04_checkin_oc.jpg", "t": "Check in a delivery", "say": "Every clinic drug order arrives at Orange City. Open Check in. First, pick the clinic the cartons are for. Second, pick the stock type, which is almost always Buy and bill. Third, scan the square code on each carton, one carton at a time. Each scan appears on the right, in that clinic's cooler list. If the app asks you to finish a carton by hand, type what is printed on the box."}, {"c": 1, "img": "img/05_manifests.jpg", "t": "Send the cooler", "say": "Each clinic's cooler gets a manifest, which is the list of what is inside. When the cooler leaves, open Manifests and click Mark as left. You can print a copy to travel with the cooler."}, {"c": 2, "img": "img/06_clinic_checkin_before.jpg", "t": "Check in the cooler when it arrives", "say": "Open Clinic check in. The cartons sent to your clinic are already listed as waiting. Scan each carton as you take it out of the cooler."}, {"c": 2, "img": "img/07_clinic_checkin_after.jpg", "t": "Watch the waiting list go down", "say": "Each scan moves one carton from waiting to in stock. When the list is empty, everything arrived. Anything left on the list did not arrive, so let Orange City know."}, {"c": 2, "img": "img/14_transfer.jpg", "t": "Send cartons to another clinic", "say": "Open Transfer. The sending clinic is the one shown in Working at. Pick where the cartons are going, and scan each one. When the cooler leaves, click Mark as sent. The other clinic checks the cartons in on its own Clinic check in screen, just like a delivery."}, {"c": 2, "img": "img/13_stock.jpg", "t": "See what is on hand", "say": "Stock lists every carton, with its lot number, expiration date and location. Use the boxes at the top to show one clinic, one product or one status."}, {"c": 3, "img": "img/08_nurse_top.jpg", "t": "The Nurse station", "say": "Nurses use one screen, called Nurse station. It has two jobs. Job one: scan each carton as you use it. Job two: enter next week's doses by Wednesday at 3 PM. No patient names or numbers go into this app."}, {"c": 3, "img": "img/09_nurse_scanned.jpg", "t": "Scan out what you use", "say": "Click in the scan box, then scan the square code on the carton. It is recorded as used right away. If part of the vial was wasted, type the amount in milligrams and click Save the waste. If you scanned the wrong carton, click Undo. If a carton has no code, pick it from the list under the scan box."}, {"c": 3, "img": "img/10_nurse_doses.jpg", "t": "Enter next week's doses", "say": "Enter one line for each dose on next week's schedule. Pick the day, pick the drug, and type the dose in milligrams. If three people get the same dose on the same day, enter it once and put 3 in the last box. The app works out which vials are needed, with the least waste."}, {"c": 3, "img": "img/11_nurse_done.jpg", "t": "Mark your list complete", "say": "When every dose is in, click This list is complete. That tells the person placing the order that your clinic is finished. If nothing is scheduled, click Nothing is scheduled instead. The deadline is Wednesday at 3 PM, so the order can be placed on time."}, {"c": 3, "img": "img/12_checkout.jpg", "t": "Expired, returned or recalled", "say": "For anything other than normal use, open Check out. Scan or pick the carton, choose what happened to it, such as Expired or Returned, and click Record."}, {"c": 4, "img": "img/18_pharmacy.jpg", "t": "Pharmacy check in", "say": "At the top of the menu, click Pharmacy. Type the invoice or purchase order number from the packing slip. Then scan each carton or bottle. If a bottle is already open, choose how much is left, or type the exact count. Controlled drugs need the exact count."}, {"c": 5, "img": "img/15_order_top.jpg", "t": "Order need: who has finished", "say": "Order need gathers every clinic's doses for the week. The first table shows which clinics have marked their list complete, and which you are still waiting on."}, {"c": 5, "img": "img/16_order_buy.jpg", "t": "Order need: what to buy", "say": "Lower down, the app lists what to buy for each clinic: the cartons the doses need, less what that clinic already has. Click Save for Excel for a copy. Click Place this order to save it, so the delivery can be checked against it when it arrives."}, {"c": 5, "img": "img/17_costs.jpg", "t": "Costs and value", "say": "Costs are visible only to Manager 2 and Admin. This screen shows the value of the stock at each location. The numbers in this picture are made up. To fill in a missing cost, type it in the box and click Save cost changes."}, {"c": 5, "img": "img/19_log.jpg", "t": "The log", "say": "Every action is recorded with the time, the place and the person. If something looks wrong, open Log to see what happened."}, {"c": 6, "img": "img/04_checkin_oc.jpg", "t": "Scans and saving", "say": "If a scan does not read, try again a little more slowly, with the scanner about a hand's width from the code. If a yellow or red bar appears across the top saying the app could not save, check the internet connection. Your work stays on the screen and is sent again. For anything else, ask your manager."}];
+const $=id=>document.getElementById(id),synth=window.speechSynthesis||null;
+let i=0,playing=false,timer=0,token=0,voices=[];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sentences=t=>String(t).split(/(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean);
+function stopSound(){token++;clearTimeout(timer);if(synth)try{synth.cancel()}catch(e){}}
+function mark(k){document.querySelectorAll('#say span').forEach((s,n)=>s.classList.toggle('on',n===k))}
+function show(n,keep){stopSound();i=Math.max(0,Math.min(ST.length-1,n));const s=ST[i],c=CH[s.c];
+  $('shot').src=s.img;$('shot').alt='Screen: '+s.t;$('meta').textContent=c.t+' · for '+c.who.charAt(0).toLowerCase()+c.who.slice(1);$('ttl').textContent=s.t;
+  $('say').innerHTML=sentences(s.say).map(x=>'<span>'+esc(x)+'</span>').join(' ');
+  $('count').textContent='Step '+(i+1)+' of '+ST.length;$('prog').style.width=((i+1)/ST.length*100)+'%';$('prev').disabled=i===0;$('next').disabled=i===ST.length-1;
+  document.querySelectorAll('#chaps button').forEach((b,k)=>b.setAttribute('aria-current',k===s.c));
+  try{history.replaceState(null,'','#'+(i+1))}catch(e){}
+  if(i+1<ST.length){const p=new Image();p.src=ST[i+1].img}
+  if(keep&&playing)run()}
+let broken=false;   // set when the browser accepts speech but does not actually speak
+function voiceUsable(){return !broken&&!!synth&&$('voiceOn').checked&&typeof SpeechSynthesisUtterance!=='undefined'}
+function run(){const my=++token,parts=sentences(ST[i].say),rate=+$('rate').value;
+  const done=()=>{if(my!==token||!playing)return;mark(-1);if(i===ST.length-1){setPlaying(false);return}timer=setTimeout(()=>{if(my===token&&playing)show(i+1,true)},900)};
+  const silent=from=>{let k=from;const step=()=>{if(my!==token||!playing)return;if(k>=parts.length)return done();mark(k);const w=parts[k].split(/\s+/).length;k++;timer=setTimeout(step,Math.max(1800,w*420/rate))};step()};
+  if(!voiceUsable())return silent(0);
+  try{synth.cancel()}catch(e){}
+  let k=0;const v=voices.find(x=>x.name===$('voice').value)||null;
+  const speak=()=>{if(my!==token||!playing)return;if(k>=parts.length)return done();mark(k);const u=new SpeechSynthesisUtterance(parts[k]);k++;if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=rate;
+    const t0=performance.now(),words=parts[k-1].split(/\s+/).length;
+    let ended=false;const fin=()=>{if(ended)return;ended=true;clearTimeout(guard);if(my!==token)return;
+      if(performance.now()-t0<Math.min(600,words*70)){broken=true;$('tip').textContent='This browser did not read aloud, so Play is moving through the captions on a timer instead. Microsoft Edge and Chrome on a computer, and Safari on an iPhone, can read aloud.';return silent(k-1)}   // ended far too fast to have been spoken
+      setTimeout(speak,180)};u.onend=fin;u.onerror=fin;
+    const guard=setTimeout(fin,Math.max(6000,parts[k-1].length*140/rate));   // if the browser never reports the end, move on
+    try{synth.speak(u)}catch(e){fin()}};
+  speak()}
+function setPlaying(p){playing=p;$('play').textContent=p?'Pause':(i===ST.length-1?'Play again':'Play');if(p)run();else{stopSound();mark(-1)}}
+function loadVoices(){if(!synth)return;const all=synth.getVoices().filter(v=>/^en/i.test(v.lang));$('voiceLab').style.display=all.length?'':'none';if(!all.length)return;
+  const score=v=>(/natural/i.test(v.name)?50:0)+(/Google US English/i.test(v.name)?40:0)+(/Samantha|Ava|Allison|Aria|Jenny/i.test(v.name)?30:0)+(/en[-_]US/i.test(v.lang)?10:0)+(v.default?1:0);
+  voices=all.slice().sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name));const had=$('voice').value;let saved='';try{saved=localStorage.getItem('rxguide_voice')||''}catch(e){}
+  $('voice').innerHTML=voices.map(v=>'<option value="'+esc(v.name)+'">'+esc(v.name.replace(/Microsoft |Online \(Natural\) - /g,'').replace(/\s+/g,' '))+'</option>').join('');
+  const want=[had,saved].find(n=>n&&voices.some(v=>v.name===n));if(want)$('voice').value=want}
+$('chaps').innerHTML=CH.map((c,k)=>'<button data-c="'+k+'" title="For '+esc(c.who.toLowerCase())+'">'+esc(c.t)+'</button>').join('');
+$('chaps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(CH[+b.dataset.c].first,true)});
+$('prev').onclick=()=>show(i-1,true);$('next').onclick=()=>show(i+1,true);
+$('play').onclick=()=>{if(!playing&&i===ST.length-1&&$('play').textContent==='Play again')show(0);setPlaying(!playing)};
+$('voiceOn').onchange=()=>{broken=false;$('voiceLab').style.visibility=$('voiceOn').checked?'':'hidden';if(playing){stopSound();run()}};
+$('voice').onchange=()=>{broken=false;try{localStorage.setItem('rxguide_voice',$('voice').value)}catch(e){}if(playing){stopSound();run()}};
+$('rate').onchange=()=>{if(playing){stopSound();run()}};
+addEventListener('keydown',e=>{if(/^(SELECT|INPUT|BUTTON|A)$/.test(e.target.tagName)&&e.key===' ')return;if(e.key==='ArrowRight'){show(i+1,true)}else if(e.key==='ArrowLeft'){show(i-1,true)}else if(e.key===' '&&e.target===document.body){e.preventDefault();setPlaying(!playing)}});
+addEventListener('pagehide',stopSound);
+if(synth){loadVoices();try{synth.addEventListener('voiceschanged',loadVoices)}catch(e){synth.onvoiceschanged=loadVoices}}
+if(!synth||typeof SpeechSynthesisUtterance==='undefined'){$('voiceOn').checked=false;$('voiceOn').disabled=true;$('voiceLab').style.display='none';$('tip').textContent='This browser cannot read aloud, so Play moves through the captions on a timer. You can also use the left and right arrow keys. To keep a paper copy, print this page.'}
+$('all').innerHTML=CH.map((c,k)=>'<h2>'+esc(c.t)+' <small>('+esc(c.who)+')</small></h2>'+ST.filter(s=>s.c===k).map(s=>'<section><h3>'+esc(s.t)+'</h3><img loading="lazy" src="'+s.img+'" alt=""><p>'+esc(s.say)+'</p></section>').join('')).join('');
+show(Math.max(0,(parseInt(location.hash.slice(1),10)||1)-1));
+</script></body></html>

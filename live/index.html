@@ -171,7 +171,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 29 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 30 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
@@ -185,6 +185,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
   </nav>
   <div class="sidefoot">
     <div id="liveWho" hidden></div>
+    <div style="margin-bottom:10px"><a href="../guide/" target="_blank" rel="noopener" style="font-weight:700">User guide: how to use this app</a></div>
     <button id="resetBtn" class="sm">Erase clinic data</button>
     <div>No patient data. What you enter is saved to the shared database for every location.<br>CFHCS Finance, 12/30/26. Internal use only.</div>
   </div>
@@ -1541,7 +1542,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={nsScan:'nurse',rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=29;const BASEBUILD=46;
+const BUILD=30;const BASEBUILD=46;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1661,7 +1662,7 @@ const GATEMSG=m=>m?'<div class="msg '+m[0]+'" style="margin-top:14px">'+esc(m[1]
 function liveSignInScreen(m){liveGate(`<label>Your work email<input id="gEmail" type="email" autocomplete="username" style="width:100%"></label>
    <label style="margin-top:10px">Password<input id="gPw" type="password" autocomplete="current-password" style="width:100%"></label>
    <div class="btns" style="margin-top:14px"><button class="pri" id="gIn">Sign in</button></div>
-   <p class="note" style="margin-top:12px">First time here, or forgot your password? Ask your manager for an invite link. Opening it lets you set a password.</p>${GATEMSG(m)}`);
+   <p class="note" style="margin-top:12px">First time here, or forgot your password? Ask your manager for an invite link. Opening it lets you set a password.</p><p class="note" style="margin-top:8px"><a href="../guide/" target="_blank" rel="noopener">New to the app? Open the user guide</a></p>${GATEMSG(m)}`);
   const em=()=>String(document.getElementById('gEmail').value||'').trim().toLowerCase();
   document.getElementById('gIn').onclick=async()=>{const e=em(),p=document.getElementById('gPw').value;if(!e||!p)return liveSignInScreen(['bad','Enter your email and password.']);
     const {error}=await LIVE.sb.auth.signInWithPassword({email:e,password:p});if(error)liveSignInScreen(['bad','That email and password did not match. If you have not set a password yet, ask your manager for an invite link.'])}}
