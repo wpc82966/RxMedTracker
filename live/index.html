@@ -171,7 +171,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 32 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 33 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
@@ -181,7 +181,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
     <a href="#count">Weekly count</a><a href="#outcomes">Check out</a><a href="#samples">Sample log</a><a href="#order">Order need</a><a href="#recall">Recall search</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a><a href="#manage">Costs and value</a><a href="#margin">Part B or Part D margin</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#log">Log</a>
   </nav>
   <nav id="navRx" aria-label="Pharmacy screens" hidden>
-    <a href="#rxin">Pharmacy check in</a><a href="#rxstock">Pharmacy stock</a><a href="#rxrecall">Recall search</a><a href="#rxlog">Pharmacy log</a><a href="#manage">Costs and value</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a>
+    <a href="#rxorders">Pharmacy orders</a><a href="#rxin">Pharmacy check in</a><a href="#rxout">Pharmacy check out</a><a href="#rxstock">Pharmacy stock</a><a href="#rxrecall">Recall search</a><a href="#rxlog">Pharmacy log</a><a href="#manage">Costs and value</a><a href="#staff">Staff</a><a href="#backup">Backup</a><a href="#items">Items and accounts</a><a href="#scanner">Scanner setup</a>
   </nav>
   <div class="sidefoot">
     <div id="liveWho" hidden></div>
@@ -740,7 +740,7 @@ V.rxin=()=>{
   <div class="cooler" style="${PHARM}"><div class="ttl"><div class="grow">Received today</div><b>${Math.round(today.reduce((a,p)=>a+rxEq(p),0)*100)/100}</b></div><div class="hint">One line for each lot.</div>
    <div class="lines">${group(today,p=>p.ndc+'|'+p.lot).map(g=>{const p=g[0];return `<div class="lot"><div class="q">${Math.round(g.reduce((a,z)=>a+rxEq(z),0)*100)/100}</div><div class="grow"><div class="nm">${iname(p.ndc)}</div><div class="dt">${p.lot?'Lot '+esc(p.lot)+', ':''}expires ${rxExpTxt(p)}</div></div></div>`}).join('')||'<div class="hint">Nothing received today.</div>'}</div>
    <div class="foot"><div>${RX.packages.length} cartons in the pharmacy record in total.</div></div></div></div>`};
-const rxChip=s=>s==='Recalled'?'<span class="chip bad">Recalled</span>':'<span class="chip ok">Received</span>';const holdChip=p=>p.hold?' <span class="chip warn">Patient Supply</span>':'';
+const rxChip=s=>s==='Recalled'?'<span class="chip bad">Recalled</span>':s==='Picked up'||s==='Delivered'||s==='Returned'?'<span class="chip">'+s+'</span>':'<span class="chip ok">Received</span>';const holdChip=p=>p.hold?' <span class="chip warn">Patient Supply</span>':'';
 const rxFixCard=()=>{const p=RX.packages.find(x=>x.id===ui.rxFix);if(!p)return '';const d=p.exp?new Date(p.exp):null,ser=p.qty==null,U=ITEM[p.ndc].units;
   return `<div class="card" style="border-color:#e0b23c"><h2>Fix this entry</h2><p class="note"><b>${iname(p.ndc)}</b>, ${fmtNdc(p.ndc)}${ser?', serial '+esc(p.serial):''}. It now shows: ${ser?(rxOpen(p)?'opened, '+partTxt(p):'one full package'):rxQtyTxt(p)}. Type what is really on the shelf. This replaces the entry, it does not add to it.</p>
    <div class="row">${ser?'':`<label>Full packages on the shelf<input id="fxN" type="number" min="0" step="1" value="${p.qty}" style="width:150px"></label>`}
@@ -754,7 +754,7 @@ V.rxstock=()=>{
   return `<div class="head"><div class="grow"><h1>Pharmacy stock</h1><p class="sub">Every carton received into the pharmacy, by NDC, lot and serial. Separate from clinic stock.</p></div><div class="btns"><a class="btn pri" href="#rxin">Pharmacy check in</a>${invBtn()}${canDL()?'<button data-act="rxCsv">Save pharmacy list (CSV)</button>':''}<button data-act="rxCsvCopy">Copy pharmacy list</button></div></div>
   <div class="strip">Receiving record only. For the count on the shelf, use Rx30.</div>${msg('rxs')}${rxFixCard()}
   <div class="card"><h2>Received by product</h2><div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th class="n">Pharmacy stock</th><th class="n">Patient Supply, held</th><th class="n">Lots</th><th>Earliest expiry</th></tr>
-   ${ndcs.map(n=>{const pk=RX.packages.filter(p=>p.ndc===n),ex=pk.filter(p=>p.exp),e=ex.length?ex.reduce((a,p)=>p.exp<a.exp?p:a):null;return `<tr><td><b>${iname(n)}</b></td><td>${esc(ITEM[n].mfr)}</td><td class="mono">${fmtNdc(n)}</td><td class="n">${Math.round(pk.filter(p=>!p.hold).reduce((a,p)=>a+rxEq(p),0)*100)/100}</td><td class="n">${Math.round(pk.filter(p=>p.hold).reduce((a,p)=>a+rxEq(p),0)*100)/100||''}</td><td class="n">${new Set(pk.map(p=>p.lot)).size}</td><td>${e?expChip(e):'Not recorded'}</td></tr>`}).join('')||'<tr><td colspan="7">Nothing has been received into the pharmacy record yet.</td></tr>'}</table></div></div>
+   ${ndcs.map(n=>{const pk=RX.packages.filter(p=>p.ndc===n&&(p.status==='Received'||p.status==='Recalled')),ex=pk.filter(p=>p.exp),e=ex.length?ex.reduce((a,p)=>p.exp<a.exp?p:a):null;return `<tr><td><b>${iname(n)}</b></td><td>${esc(ITEM[n].mfr)}</td><td class="mono">${fmtNdc(n)}</td><td class="n">${Math.round(pk.filter(p=>!p.hold).reduce((a,p)=>a+rxEq(p),0)*100)/100}</td><td class="n">${Math.round(pk.filter(p=>p.hold).reduce((a,p)=>a+rxEq(p),0)*100)/100||''}</td><td class="n">${new Set(pk.map(p=>p.lot)).size}</td><td>${e?expChip(e):'Not recorded'}</td></tr>`}).join('')||'<tr><td colspan="7">Nothing has been received into the pharmacy record yet.</td></tr>'}</table></div></div>
   <div class="card"><h2>Cartons</h2><div class="row" style="margin-bottom:10px"><label>Product<select id="rxProd"><option value="">All products</option>${ndcs.map(n=>`<option value="${n}" ${ui.rxProd===n?'selected':''}>${iname(n)}</option>`).join('')}</select></label><span class="chip">${list.length} lines</span></div>
    <div class="tw"><table><tr><th>Product</th><th>Manufacturer</th><th>NDC</th><th>Lot</th><th>Expires</th><th>Serial</th><th>Status</th><th>Received</th><th>Purchase order</th><th>Received from</th></tr>
    ${list.map(p=>`<tr><td>${iname(p.ndc)}<div class="noprint" style="margin-top:6px;white-space:nowrap"><button class="sm" data-act="rxFix" data-id="${p.id}">Fix count</button> <button class="sm" data-act="rxDel" data-id="${p.id}">${ui.rxDelArm===p.id?'Click again to remove':'Remove'}</button></div></td><td>${esc(ITEM[p.ndc].mfr)}</td><td class="mono">${fmtNdc(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td>${p.exp?expChip(p):'Not recorded'}</td><td class="mono">${p.qty!=null?'Quantity: '+rxQtyTxt(p):esc(p.serial)+(rxOpen(p)?' (opened, '+partTxt(p)+')':'')}</td><td>${rxChip(p.status)}${holdChip(p)} <button class="sm" data-act="rxHoldFlip" data-id="${p.id}">${p.hold?'Make pharmacy stock':'Make Patient Supply'}</button></td><td>${fmtDT(p.received)}</td><td class="mono">${esc(p.po)}</td><td>${esc(acctName(p.acct))}</td></tr>`).join('')||'<tr><td colspan="10">No cartons match.</td></tr>'}</table></div></div>`};
@@ -1547,7 +1547,7 @@ function render(){
   {const np=document.getElementById('navPick'),src=document.getElementById(ph?'navRx':'nav');if(np&&src&&src.querySelectorAll){const want=ph?'rx':'cl';if(np.dataset.for!==want){np.dataset.for=want;np.innerHTML=[...src.querySelectorAll('a')].map(a=>'<option value="'+a.getAttribute('href').slice(1)+'">'+a.textContent+'</option>').join('')}np.value=v}}
   document.querySelectorAll('aside nav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   document.getElementById('view').innerHTML=V[v]();
-  document.title=({overview:'Overview',nurse:'Nurse station',transfer:'Transfer',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Check out',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',staff:'Staff',manage:'Costs and value',margin:'Part B or Part D margin',manprint:'Print manifest',rxin:'Pharmacy check in',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
+  document.title=({overview:'Overview',nurse:'Nurse station',transfer:'Transfer',receive:'Check in',summary:'Check in summary',manifests:'Manifests',checkin:'Clinic check in',stock:'Stock',count:'Weekly count',outcomes:'Check out',order:'Order need',recall:'Recall search',items:'Items and accounts',scanner:'Scanner setup',log:'Log',orders:'Orders',opening:'Opening inventory',samples:'Sample log',backup:'Backup',staff:'Staff',manage:'Costs and value',margin:'Part B or Part D margin',manprint:'Print manifest',rxin:'Pharmacy check in',rxorders:'Pharmacy orders',rxout:'Pharmacy check out',rxstock:'Pharmacy stock',rxrecall:'Pharmacy recall search',rxlog:'Pharmacy log'})[v]+', Rx Meds Tracker test build';
   colTools(v);if(v==='items')itFilter();
   const ask=document.querySelector('#view [role=alertdialog]');if(ask){try{ask.scrollIntoView({block:'center'});ask.querySelector('button').focus({preventScroll:true})}catch(e){}return}
   const f=document.querySelector('#view input.scan');if(f&&matchMedia('(hover:hover)').matches)f.focus({preventScroll:true});
@@ -1555,7 +1555,7 @@ function render(){
 }
 document.getElementById('view').addEventListener('click',e=>{const cs=e.target.closest('[data-colset]');if(cs){const v=cur();if(cs.dataset.colset==='all')PREF[v]=[];else delete PREF[v];savePref();render();return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const h=location.hash;ui.msg={};ACT[b.dataset.act](b);save();rxSave();if(location.hash===h)render()});
-document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',xfScan:'xfAdd',cntScan:'cntScan',outScan:'outSave',nsScan:'nsOut',nsDose:'nsAdd',nsN:'nsAdd',nsWaste:'nsWaste',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind',opScan:'opAdd',mgPw:'mgUnlock'}[e.target.id];if(e.target.id==='tagIn'||e.target.id==='opTag'){e.preventDefault();const sb=document.querySelector('#view input.scan');if(sb)sb.focus();return}if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
+document.getElementById('view').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const a={rcvScan:'rcv',xfScan:'xfAdd',cntScan:'cntScan',outScan:'outSave',rxoScan:'rxoFind',rxoPo:'rxoSave',nsScan:'nsOut',nsDose:'nsAdd',nsN:'nsAdd',nsWaste:'nsWaste',ciScan:'ci',unitsIn:'unitsSet',poNew:'poAdd',rxScan:'rxRcv',rxLot:'rxFind',opScan:'opAdd',mgPw:'mgUnlock'}[e.target.id];if(e.target.id==='tagIn'||e.target.id==='opTag'){e.preventDefault();const sb=document.querySelector('#view input.scan');if(sb)sb.focus();return}if(a){e.preventDefault();ui.msg={};ACT[a]();save();rxSave();render()}});
 document.getElementById('view').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
   if(id==='csPick'){const f=e.target.files&&e.target.files[0];if(!f)return;ui.msg={};say('cs','warn','Filling the count sheet...');render();
     f.arrayBuffer().then(unzipAll).then(files=>{const o=fillCountSheet(files);if(!o.lines){say('cs','bad','Nothing is on hand in the record yet, so there is nothing to fill in.');return render()}
@@ -1570,7 +1570,7 @@ document.getElementById('view').addEventListener('change',e=>{const id=e.target.
 // ---------- handheld scanner support ----------
 // A scanner in keyboard mode types the code. The separator inside a GS1 code (character 29) arrives as Ctrl+] and a browser
 // drops it, so it is caught here and put into the box. A scan also adds itself when it stops arriving, for scanners that send no Enter.
-const SCAN_ACT={nsScan:'nsOut',rcvScan:'rcv',ciScan:'ci',cntScan:'cntScan',rxScan:'rxRcv',opScan:'opAdd',xfScan:'xfAdd'};
+const SCAN_ACT={rxoScan:'rxoFind',nsScan:'nsOut',rcvScan:'rcv',ciScan:'ci',cntScan:'cntScan',rxScan:'rxRcv',opScan:'opAdd',xfScan:'xfAdd'};
 const isGS=e=>(e.ctrlKey&&(e.key===']'||e.code==='BracketRight'))||e.key==='\x1d'||e.keyCode===29;
 function putGS(el){const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+'\x1d'+el.value.slice(b);try{el.setSelectionRange(a+1,a+1)}catch(x){}}
 let burst={id:'',t0:0,last:0,n:0,timer:0}, scRec=null, scTimer=0;
@@ -1586,10 +1586,10 @@ document.getElementById('view').addEventListener('keydown',e=>{const el=e.target
   if(isGS(e)){e.preventDefault();putGS(el);el.dispatchEvent(new Event('input',{bubbles:true}))}},true);
 document.getElementById('view').addEventListener('input',e=>{const el=e.target,act=SCAN_ACT[el.id];if(!act)return;const t=performance.now();
   if(burst.id!==el.id||t-burst.last>120)burst={id:el.id,t0:t,last:t,n:0,timer:0};burst.n++;burst.last=t;clearTimeout(burst.timer);
-  burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={nsScan:'nurse',rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
+  burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rxoScan:'rxout',nsScan:'nurse',rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=32;const BASEBUILD=47;
+const BUILD=33;const BASEBUILD=47;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -1620,6 +1620,7 @@ function liveRows(){
   RX.packages.forEach(p=>out.cartons.set(p.id,{id:p.id,side:'pharmacy',ndc:p.ndc,serial:p.noSerial?'':String(p.serial||''),lot:String(p.lot||''),site:'RX',status:p.status,removed:false,data:p}));
   S.manifests.forEach(m=>out.manifests.set(m.id,{id:m.id,to_site:m.to,removed:false,data:Object.assign({},m,{pk:[]})}));
   S.pos.forEach(o=>out.orders.set(o.id,{id:o.id,removed:false,data:o}));
+  rxPos().forEach(o=>out.orders.set('RX:'+o.id,{id:'RX:'+o.id,removed:false,data:o}));   // pharmacy orders share the orders table, under their own prefix
   (S.custom||[]).forEach(i=>out.items.set(i.ndc,{code:i.ndc,removed:false,needs_review:!!i.review,data:i}));
   out.settings.set('clinic',{key:'clinic',data:{cur:S.cur||'',lines:[],orderedAt:S.orderedAt||null,counts:S.counts||[]}});
   (S.lines||[]).forEach(l=>out.settings.set('dose:'+l.id,{key:'dose:'+l.id,data:l}));
@@ -1672,6 +1673,7 @@ function liveApplyRow(t,row){const key=LTBL[t],id=row[key];
     if(row.data&&!ITEM[row.data.ndc]){LIVE.wait=(LIVE.wait||[]).filter(r=>r.id!==id).concat([row]);return}   // its product has not arrived yet: hold the carton until it does
     if(i>=0)arr[i]=row.data;else arr.push(row.data)}
   else if(t==='manifests'){const i=S.manifests.findIndex(m=>m.id===id);if(row.removed){if(i>=0)S.manifests.splice(i,1);LIVE.snap.manifests.delete(id);return}if(i>=0)S.manifests[i]=row.data;else S.manifests.unshift(row.data)}
+  else if(t==='orders'&&id.startsWith('RX:')){const L=rxPos(),i=L.findIndex(o=>'RX:'+o.id===id);if(row.removed){if(i>=0)L.splice(i,1);LIVE.snap.orders.delete(id);return}if(i>=0)L[i]=row.data;else L.push(row.data)}
   else if(t==='orders'){const i=S.pos.findIndex(o=>o.id===id);if(row.removed){if(i>=0)S.pos.splice(i,1);LIVE.snap.orders.delete(id);return}if(i>=0)S.pos[i]=row.data;else S.pos.push(row.data)}
   else if(t==='items'){if(row.removed)return;S.custom=S.custom||[];const i=S.custom.findIndex(x=>x.ndc===id);if(i>=0)S.custom[i]=row.data;else S.custom.push(row.data);if(ITEM[id])Object.assign(ITEM[id],row.data,{custom:true});else addItem(Object.assign({},row.data));
     if(LIVE.wait&&LIVE.wait.length){const w=LIVE.wait;LIVE.wait=[];w.forEach(r=>liveApplyRow('cartons',r))}}
@@ -1756,7 +1758,7 @@ async function liveBoot(){CS=csLoad()||csEmpty();RX=rxSeed();S=empty();const cfg
 
 // ---------- Staff screen: managers set permissions first, then send each invite by hand ----------
 LIVE.st={rows:null,status:{},msg:null,link:null,busy:''};
-VIEWS.push('staff');SHARED.push('staff');VIEWS.push('nurse');VIEWS.push('margin');SHARED.push('margin');
+VIEWS.push('staff');SHARED.push('staff');VIEWS.push('nurse');VIEWS.push('margin');SHARED.push('margin');VIEWS.push('rxorders');VIEWS.push('rxout');
 const stDay=t=>{try{return new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}catch(e){return ''}};
 async function liveStaffLoad(){const st=LIVE.st;try{const a=await LIVE.sb.from('staff').select('*').order('full_name');if(a.error)throw a.error;st.rows=a.data||[];
     const b=await LIVE.sb.rpc('staff_status');st.status={};if(!b.error)(b.data||[]).forEach(r=>{st.status[r.email]=r})}
@@ -2009,6 +2011,92 @@ V.margin=()=>{const M=LIVE.mg,H='<div class="head"><div class="grow"><h1>Part B 
   <div class="card"><h2>Where the figures come from</h2><ul class="note" style="margin:0;padding-left:20px">${(meta.sources||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}<li>Part B: ${esc(meta.bWindow||'')}. Part D: ${esc(meta.dWindow||'')}.</li>${(meta.notes||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}<li>To refresh the rates, send new exports of the same reports and they are loaded again.</li></ul></div>`};
 ACT.mgPick=b=>{ui.mgProd=b.dataset.p};
 try{document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id==='mgProd'||id==='mgFee'){ui[id]=e.target.value;render()}})}catch(e){}
+// ==================== Pharmacy orders: enter what was ordered, check cartons in against it ====================
+const rxPos=()=>RX.pos||(RX.pos=[]);
+const rxOrdPk=o=>RX.packages.filter(p=>p.po===o.id&&p.status!=='Removed');
+const rxOrdGot=(o,ndc)=>Math.round(rxOrdPk(o).filter(p=>!ndc||p.ndc===ndc).reduce((a,p)=>a+(p.qty0!=null?p.qty0:p.qty!=null?p.qty:1),0)*100)/100;   // packages received, opened or not
+const rxOrdQty=o=>o.lines.reduce((a,l)=>a+l.qty,0);
+function rxOrdChip(o){const g=rxOrdGot(o),q=rxOrdQty(o);if(o.finished)return '<span class="chip ok">Complete</span>';if(!g)return '<span class="chip">Nothing received yet</span>';if(!q)return '<span class="chip warn">'+g+' received, no order lines entered</span>';return g<q?'<span class="chip warn">Partly received: '+g+' of '+q+'</span>':'<span class="chip ok">All '+q+' received</span>'}
+const rxNm=n=>ITEM[n]?iname(n):'<span class="chip warn">Not on the item list yet</span>';
+V.rxorders=()=>{const L=rxPos(),ed=L.find(o=>o.id===ui.rxoEdit)||null,open=L.find(o=>o.id===ui.rxoOpen);if(!ed)ui.rxoEdit=null;
+  return `<div class="head"><div class="grow"><h1>Pharmacy orders</h1><p class="sub">Enter what was ordered from the distributor, so Pharmacy check in can show what has arrived and what is still to come.</p></div><div class="btns"><a class="btn pri" href="#rxin">Pharmacy check in</a></div></div>
+  <div class="card"${ed?' style="border-color:#1d4ed8"':''}><h2>${ed?'Change order '+esc(ed.id):'Enter an order'}</h2><p class="note">One line for each product: the NDC, a comma, then the number of packages. Copy it from the distributor's order screen or the invoice.${ed&&rxOrdPk(ed).length?' Packages already scanned stay on this order.':''}</p>
+   <div class="row"><label>Invoice or purchase order number<input id="rxoPo" style="width:240px" placeholder="From the order screen" value="${ed?esc(ed.id):''}" autocomplete="off"></label>
+    <label>Purchase source<select id="rxoAcct">${BUYACCTS.map(a=>`<option value="${a.id}"${(ed?ed.acct:RX.acct)===a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <label>Contract<select id="rxoCon">${CONTRACTS.map(c=>`<option${ed&&conFix(ed.contract)===c?' selected':''}>${c}</option>`).join('')}</select></label></div>
+   <div style="margin-top:12px"><label>Order lines<textarea id="rxoLines" placeholder="12345-6789-01, 5&#10;00093-7146-56, 2" spellcheck="false">${esc(ui.rxoText||'')}</textarea></label></div>
+   <div class="btns" style="margin-top:10px"><button class="pri" data-act="rxoSave">${ed?'Save changes':'Save order'}</button>${ed?'<button data-act="rxoCancel">Cancel, leave the order as it was</button>':''}</div>${msg('rxo')}</div>
+  <div class="card"><h2>Orders on file</h2><div class="tw"><table><tr><th>Order</th><th>Purchase source</th><th>Contract</th><th class="n">Products</th><th class="n">Packages ordered</th><th class="n">Received</th><th>Status</th><th></th></tr>
+   ${L.slice().sort((a,b)=>b.placed-a.placed).map(o=>`<tr><td class="mono"><b>${esc(o.id)}</b></td><td>${esc(acctName(o.acct))}</td><td>${esc(conFix(o.contract))}</td><td class="n">${new Set(o.lines.map(l=>l.ndc)).size}</td><td class="n">${rxOrdQty(o)}</td><td class="n">${rxOrdGot(o)}</td><td>${rxOrdChip(o)}${RX.po===o.id&&!o.finished?' <span class="chip info">Open on Pharmacy check in</span>':''}</td>
+     <td><button class="sm" data-act="rxoShow" data-id="${esc(o.id)}">${ui.rxoOpen===o.id?'Hide lines':'Show lines'}</button> ${o.finished?'':`<button class="sm" data-act="rxoUse" data-id="${esc(o.id)}">Check in this order</button> <button class="sm" data-act="rxoEdit" data-id="${esc(o.id)}">Change</button> ${rxOrdGot(o)?`<button class="sm" data-act="rxoDone" data-id="${esc(o.id)}">Mark complete</button>`:''}`} ${o.finished?`<button class="sm" data-act="rxoDone" data-id="${esc(o.id)}">Reopen</button>`:''} ${!rxOrdPk(o).length?`<button class="sm" data-act="rxoDel" data-id="${esc(o.id)}">${ui.rxoDelArm===o.id?'Click again to delete':'Delete'}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8">No pharmacy orders entered yet.</td></tr>'}</table></div>
+   ${open?`<h3 style="margin:14px 0 4px;font-size:15px">Order ${esc(open.id)}</h3><div class="tw"><table><tr><th>Product</th><th>NDC</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">Still to come</th></tr>${open.lines.map(l=>{const g=rxOrdGot(open,l.ndc),gap=Math.max(0,l.qty-g);return `<tr><td>${rxNm(l.ndc)}</td><td class="mono">${fmtNdc(l.ndc)}</td><td class="n">${l.qty}</td><td class="n">${g}</td><td class="n">${gap?'<span class="chip warn">'+gap+'</span>':'<span class="chip ok">0</span>'}</td></tr>`}).join('')}${[...new Set(rxOrdPk(open).map(p=>p.ndc))].filter(n=>!open.lines.some(l=>l.ndc===n)).map(n=>`<tr><td>${rxNm(n)} <span class="chip warn">Not on the order</span></td><td class="mono">${fmtNdc(n)}</td><td class="n">0</td><td class="n">${rxOrdGot(open,n)}</td><td class="n"></td></tr>`).join('')}</table></div>`:''}</div>`};
+function rxoParse(text){const lines=[],bad=[];String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=x.split(/[,\t;]+/).map(y=>y.trim()),q=Math.round(+m[1]),d=String(m[0]||'').replace(/[^0-9]/g,'');let n='';
+    if(/^\d{11}$/.test(d)&&!/-/.test(m[0]))n=d;else{const seg=String(m[0]||'').split(/[-\s]+/).filter(Boolean);if(seg.length===3&&seg.every(z=>/^\d+$/.test(z))&&seg[0].length<=5&&seg[1].length<=4&&seg[2].length<=2)n=seg[0].padStart(5,'0')+seg[1].padStart(4,'0')+seg[2].padStart(2,'0');else if(/^\d{11}$/.test(d))n=d}
+    if(!n||!(q>=1&&q<=5000))bad.push(x);else{const h=lines.find(l=>l.ndc===n);if(h)h.qty+=q;else lines.push({ndc:n,qty:q})}});return {lines,bad}}
+Object.assign(ACT,{
+  rxoSave(){const g=id=>document.getElementById(id).value,id=g('rxoPo').trim(),L=rxPos(),ed=L.find(o=>o.id===ui.rxoEdit)||null;ui.rxoText=g('rxoLines');
+    if(!id)return say('rxo','bad','Type the invoice or purchase order number.');if(id.length>60)return say('rxo','bad','That number is too long.');if(L.some(o=>o.id===id&&o!==ed))return say('rxo','bad','Order '+id+' is already on file. Click Change on it to edit it.');
+    const r=rxoParse(ui.rxoText);if(r.bad.length)return say('rxo','bad','These lines could not be read: '+r.bad.slice(0,3).join(' | ')+'. Each line is the NDC, a comma, then how many.');if(!r.lines.length)return say('rxo','bad','Enter at least one order line.');
+    const unk=r.lines.filter(l=>!ITEM[l.ndc]).length,tail=unk?' '+unk+(unk===1?' product is':' products are')+' not on the item list yet. They are added when the first one is scanned.':'';
+    if(ed){const old=ed.id;if(old!==id){RX.packages.forEach(p=>{if(p.po===old)p.po=id});if(RX.po===old)RX.po=id;if(ui.rxoOpen===old)ui.rxoOpen=id}Object.assign(ed,{id,acct:g('rxoAcct'),contract:g('rxoCon'),lines:r.lines});rxLog('Pharmacy order changed',id+(old!==id?' (was '+old+')':'')+', '+acctName(ed.acct)+', '+rxOrdQty(ed)+' packages');ui.rxoEdit=null;ui.rxoText='';return say('rxo',unk?'warn':'ok','Order '+id+' changed.'+tail)}
+    const o={id,acct:g('rxoAcct'),contract:g('rxoCon'),placed:now(),finished:null,by:LIVE.name||'',lines:r.lines};L.push(o);const loose=RX.packages.filter(p=>p.po===id).length;
+    rxLog('Pharmacy order entered',id+', '+acctName(o.acct)+', contract '+conFix(o.contract)+', '+r.lines.length+' products, '+rxOrdQty(o)+' packages');ui.rxoText='';ui.rxoOpen=id;say('rxo',unk?'warn':'ok','Order '+id+' saved.'+(loose?' '+loose+' lines already checked in under that number now count against it.':'')+tail)},
+  rxoEdit(b){const o=rxPos().find(x=>x.id===b.dataset.id);if(!o)return;ui.rxoEdit=o.id;ui.rxoText=o.lines.map(l=>fmtNdc(l.ndc)+', '+l.qty).join('\n');window.scrollTo&&window.scrollTo(0,0)},
+  rxoCancel(){ui.rxoEdit=null;ui.rxoText=''},
+  rxoShow(b){ui.rxoOpen=ui.rxoOpen===b.dataset.id?null:b.dataset.id},
+  rxoUse(b){const o=rxPos().find(x=>x.id===b.dataset.id);if(!o)return;RX.po=o.id;RX.acct=o.acct;ui.rxLast=null;location.hash='rxin'},
+  rxoDone(b){const o=rxPos().find(x=>x.id===b.dataset.id);if(!o)return;o.finished=o.finished?null:now();const gap=Math.max(0,rxOrdQty(o)-rxOrdGot(o));rxLog(o.finished?'Pharmacy order marked complete':'Pharmacy order reopened',o.id+(o.finished&&gap?', '+gap+' packages short':''));say('rxo',o.finished&&gap?'warn':'ok',o.finished?'Order '+o.id+' marked complete.'+(gap?' '+gap+' packages never arrived. Tell the distributor if that was not expected.':''):'Order '+o.id+' is open again.')},
+  rxoDel(b){const L=rxPos(),o=L.find(x=>x.id===b.dataset.id);if(!o||rxOrdPk(o).length)return;if(ui.rxoDelArm!==o.id){ui.rxoDelArm=o.id;return say('rxo','warn','Click Delete again to remove order '+o.id+'.')}ui.rxoDelArm=null;RX.pos=L.filter(x=>x!==o);if(RX.po===o.id)RX.po='';rxLog('Pharmacy order deleted',o.id);say('rxo','ok','Order '+o.id+' deleted.')}
+});
+// Pharmacy check in: when the number typed is an order on file, show what is still to come
+{const _rxin=V.rxin;V.rxin=()=>{const o=rxPos().find(x=>x.id===RX.po),h=_rxin();if(!o)return h+(rxPos().some(x=>!x.finished)?`<div class="card"><h2>Orders waiting</h2><p class="note">To check a delivery in against its order, pick the order: ${rxPos().filter(x=>!x.finished).map(x=>`<button class="sm" data-act="rxoUse" data-id="${esc(x.id)}">${esc(x.id)}</button>`).join(' ')}</p></div>`:'');
+  const left=o.lines.map(l=>({l,g:rxOrdGot(o,l.ndc)})).filter(x=>x.g<x.l.qty);
+  return h+`<div class="card"><h2>Order ${esc(o.id)}: ${rxOrdGot(o)} of ${rxOrdQty(o)} packages received</h2><p class="note">${esc(acctName(o.acct))}${conFix(o.contract)!=='Not set'?', contract '+esc(conFix(o.contract)):''}. A product drops off this list when all of it is in.</p>
+   ${left.length?`<div class="tw"><table><tr><th>Product</th><th>NDC</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">Still to come</th></tr>${left.map(x=>`<tr><td>${rxNm(x.l.ndc)}</td><td class="mono">${fmtNdc(x.l.ndc)}</td><td class="n">${x.l.qty}</td><td class="n">${x.g}</td><td class="n"><span class="chip warn">${x.l.qty-x.g}</span></td></tr>`).join('')}</table></div>`:'<div class="msg ok">Everything on this order has been scanned in. Mark it complete on the Pharmacy orders screen.</div>'}
+   <div class="btns" style="margin-top:10px"><a class="btn" href="#rxorders">Pharmacy orders</a></div></div>`}}
+
+// ==================== Pharmacy check out: pick up, delivery and returns to the distributor ====================
+// This is the pharmacy's own inventory record. Rx30 remains the dispensing record and the legal record for controlled drugs.
+const RXOUT={'Picked up':'Picked up by the patient or their family','Delivered':'Delivered or shipped','Returned':'Returned to the distributor'};
+const rxOutNm=p=>ITEM[p.ndc]?ITEM[p.ndc].product+' '+ITEM[p.ndc].pack:p.ndc;
+function rxOutDo(p,how,n,note){const full=p.qty!=null&&n<p.qty;let q=p;   // part of a counted line leaves: split it, so what stays keeps its count
+  if(full){q=Object.assign({},p,{id:'R'+(RX.seq++),qty:n});delete q.part;delete q.partN;delete q.partOf;p.qty-=n;RX.packages.push(q)}
+  q.qty0=q.qty!=null?q.qty:undefined;if(q.qty0===undefined)delete q.qty0;q.status=how;q.out={t:now(),by:LIVE.name||'',how,note:note||'',from:full?p.id:null};ui.rxoLast=q.id;
+  rxLog(how==='Returned'?'Returned to the distributor':how==='Delivered'?'Delivered':'Picked up',rxOutNm(q)+', NDC '+fmtNdc(q.ndc)+', lot '+q.lot+(q.noSerial||q.qty!=null?', '+(q.qty!=null?q.qty:1)+' packages':', serial '+q.serial)+(q.hold?', Patient Supply':', pharmacy stock')+(note?', '+note:''));return q}
+V.rxout=()=>{const inn=RX.packages.filter(p=>p.status==='Received'),held=inn.filter(p=>p.hold).sort((a,b)=>a.received-b.received),pick=RX.packages.find(p=>p.id===ui.rxoPick&&p.status==='Received'),t0=new Date(now()).setHours(0,0,0,0),today=RX.packages.filter(p=>p.out&&p.out.t>=t0&&RXOUT[p.status]).sort((a,b)=>b.out.t-a.out.t),last=RX.packages.find(p=>p.id===ui.rxoLast&&p.out&&RXOUT[p.status]);
+  const ser=p=>p.qty!=null?'Quantity '+p.qty:p.noSerial?'No serial':'serial ending '+esc(String(p.serial).slice(-4));
+  return `<div class="head"><div class="grow"><h1>Pharmacy check out</h1><p class="sub">Record a held prescription leaving on pick up or delivery, or stock going back to the distributor. No patient names or prescription numbers go in this app.</p></div><div class="btns"><a class="btn" href="#rxstock">Pharmacy stock</a></div></div>
+  <div class="strip">Rx30 remains the dispensing record, and the legal record for controlled drugs. This screen keeps the inventory count right.</div>
+  <div class="card"><h2>Scan the package that is leaving</h2><div class="scanrow"><input id="rxoScan" class="scan" placeholder="Click here, then scan the package" autocomplete="off" aria-label="Scan the package that is leaving"><button class="pri" data-act="rxoFind">Find</button></div>
+   <div class="row" style="margin-top:10px"><label>No code to scan? Pick it<select id="rxoSel"><option value="">Choose a package</option>${inn.slice().sort((a,b)=>(rxOutNm(a)+a.lot).localeCompare(rxOutNm(b)+b.lot)).map(p=>`<option value="${esc(p.id)}">${esc(rxOutNm(p))}, lot ${esc(p.lot)}, ${ser(p)}${p.hold?', Patient Supply':''}</option>`).join('')}</select></label><button data-act="rxoFind">Choose</button></div>${msg('rxq')}
+   ${pick?`<div class="msg ${pick.hold?'warn':'ok'}" style="margin-top:12px"><b>${esc(rxOutNm(pick))}</b>, lot <span class="mono">${esc(pick.lot)}</span>, ${ser(pick)}. ${pick.hold?'Patient Supply, held for pick up or delivery.':'Pharmacy stock.'}
+     <div class="row" style="margin-top:8px">${pick.qty!=null&&pick.qty>1?`<label>How many packages<input id="rxoQty" type="number" min="1" max="${pick.qty}" value="${pick.qty}" style="width:110px"></label>`:''}<label>Note (optional)<input id="rxoNote" style="width:260px" placeholder="Return number, courier, or reason" autocomplete="off"></label></div>
+     <div class="btns" style="margin-top:8px"><button class="pri" data-act="rxoOut" data-how="Picked up">Picked up</button><button class="pri" data-act="rxoOut" data-how="Delivered">Delivered or shipped</button><button data-act="rxoOut" data-how="Returned">Returned to the distributor</button><button data-act="rxoClear">Cancel</button></div></div>`:''}
+   ${last?`<div class="msg ok" style="margin-top:12px"><b>Last one: ${esc(RXOUT[last.status])}.</b> ${esc(rxOutNm(last))}, lot <span class="mono">${esc(last.lot)}</span>. <button class="sm" data-act="rxoUndo" data-id="${esc(last.id)}">Undo, this was a mistake</button></div>`:''}</div>
+  <div class="card"><h2>Waiting for pick up or delivery</h2><p class="note">Patient Supply: filled, and held for the patient. ${held.length} waiting.</p><div class="tw"><table><tr><th>Product</th><th>Lot</th><th>Serial or quantity</th><th>Checked in</th><th></th></tr>
+   ${held.map(p=>`<tr><td>${iname(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${ser(p)}</td><td>${fmtDT(p.received)}</td><td><button class="sm" data-act="rxoQuick" data-id="${esc(p.id)}" data-how="Picked up">Picked up</button> <button class="sm" data-act="rxoQuick" data-id="${esc(p.id)}" data-how="Delivered">Delivered</button></td></tr>`).join('')||'<tr><td colspan="5">Nothing is being held.</td></tr>'}</table></div></div>
+  <div class="card"><h2>Checked out today</h2><div class="tw"><table><tr><th>When</th><th>Product</th><th>Lot</th><th>Serial or quantity</th><th>What happened</th><th>Note</th><th>By</th><th></th></tr>
+   ${today.map(p=>`<tr><td>${fmtDT(p.out.t)}</td><td>${iname(p.ndc)}</td><td class="mono">${esc(p.lot)}</td><td class="mono">${ser(p)}</td><td>${esc(RXOUT[p.status])}</td><td>${esc(p.out.note||'')}</td><td>${esc(p.out.by||'')}</td><td><button class="sm" data-act="rxoUndo" data-id="${esc(p.id)}">Undo</button></td></tr>`).join('')||'<tr><td colspan="8">Nothing checked out today.</td></tr>'}</table></div></div>`};
+Object.assign(ACT,{
+  rxoFind(){const v=document.getElementById('rxoScan').value,sel=document.getElementById('rxoSel').value;let p=null;
+    if(v.trim()){const r=parseScan(v);if(!r||r.error||!r.ndc)return say('rxq','bad','That scan could not be read. Scan the square code again, or pick the package from the list.');
+      const all=RX.packages.filter(x=>x.ndc===r.ndc),ex=all.find(x=>!x.noSerial&&x.qty==null&&r.serial&&x.serial===r.serial);
+      if(ex&&ex.status!=='Received')return say('rxq','bad',rxOutNm(ex)+', lot '+ex.lot+', is already recorded as '+(RXOUT[ex.status]||ex.status)+(ex.out?' on '+fmtDT(ex.out.t):'')+'.');
+      p=ex||all.filter(x=>x.status==='Received'&&(x.noSerial||x.qty!=null)&&r.lot&&String(x.lot||'').toUpperCase()===String(r.lot).toUpperCase()).sort((a,b)=>(b.hold?1:0)-(a.hold?1:0))[0]||null;
+      if(!p)return say('rxq','bad',(ITEM[r.ndc]?rxOutNm({ndc:r.ndc}):'That package')+' is not on the pharmacy record, so it cannot be checked out. It was never checked in.')}
+    else p=RX.packages.find(x=>x.id===sel&&x.status==='Received');
+    if(!p)return say('rxq','bad','Scan a package or pick one from the list first.');ui.rxoPick=p.id},
+  rxoClear(){ui.rxoPick=null},
+  rxoOut(b){const p=RX.packages.find(x=>x.id===ui.rxoPick&&x.status==='Received'),how=b.dataset.how;if(!p||!RXOUT[how])return say('rxq','bad','Scan the package again.');
+    const qe=document.getElementById('rxoQty'),n=p.qty!=null?(qe?Math.round(+qe.value):p.qty):1,note=String((document.getElementById('rxoNote')||{}).value||'').trim().slice(0,120);
+    if(p.qty!=null&&!(n>=1&&n<=p.qty))return say('rxq','bad','How many must be between 1 and '+p.qty+'.');if(how==='Returned'&&p.hold)return say('rxq','bad','This is Patient Supply. A filled prescription is not returned to the distributor from here. If it was never picked up, change it back to pharmacy stock on the Pharmacy stock screen first.');
+    if(how==='Returned'&&!note)return say('rxq','bad','For a return, type the return number or the reason in the note.');
+    const q=rxOutDo(p,how,n,note);ui.rxoPick=null;say('rxq','ok',RXOUT[how]+': '+rxOutNm(q)+(q.qty!=null?', '+q.qty+' packages':'')+'.')},
+  rxoQuick(b){const p=RX.packages.find(x=>x.id===b.dataset.id&&x.status==='Received'&&x.hold),how=b.dataset.how;if(!p||!RXOUT[how])return;const q=rxOutDo(p,how,p.qty!=null?p.qty:1,'');say('rxq','ok',RXOUT[how]+': '+rxOutNm(q)+'.')},
+  rxoUndo(b){const q=RX.packages.find(x=>x.id===b.dataset.id);if(!q||!q.out||!RXOUT[q.status])return;const was=q.status,src=q.out.from&&RX.packages.find(x=>x.id===q.out.from&&x.status==='Received');
+    if(src){src.qty+=q.qty;RX.packages=RX.packages.filter(x=>x!==q)}else{q.status='Received';delete q.out;delete q.qty0}if(ui.rxoLast===q.id)ui.rxoLast=null;
+    rxLog('Check out undone',rxOutNm(q)+', lot '+q.lot+', put back (was '+was+')');say('rxq','ok','Undone. It is back on the pharmacy record.')}
+});
 // the list of owned stock with no cost on file, as a sheet the pharmacy or clinic team can fill in from invoices. It holds no cost.
 function unpricedBook(){const r2d=v=>Math.round(v*100)/100,ncol=n=>/^\d{11}$/.test(n)?n:'Barcode '+(ITEM[n].gtin||''),nm=n=>ITEM[n].product+' '+ITEM[n].pack,B=t=>({b:t});
   const gs=group(costLines().filter(l=>l.c==null).sort((a,b)=>(COSTENT[a.ent]+'|'+nm(a.ndc)+'|'+a.ndc).localeCompare(COSTENT[b.ent]+'|'+nm(b.ndc)+'|'+b.ndc)),l=>l.ent+'|'+l.ndc);
