@@ -1,0 +1,2 @@
+zxing.min.js is the browser build of @zxing/library 0.21.3 (https://github.com/zxing-js/library), used unchanged to read codes with a phone camera.
+It is distributed under the MIT License, and is a port of ZXing ("Zebra Crossing"), which is under the Apache License 2.0.

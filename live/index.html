@@ -171,7 +171,7 @@ textarea{font:inherit;font-family:var(--mono);font-size:13px;color:var(--ink);ba
 <div id="gate"><div class="gatebox"><h1>Rx Meds Tracker</h1><div class="sub">Starting...</div></div></div>
 <div class="app">
 <aside>
-  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 33 (test)</span></div>
+  <div class="brand"><b>Rx Meds Tracker</b><span>Shared version 34 (test)</span></div>
   <div class="mode" role="group" aria-label="Which stock"><button id="modeClinic">Clinic buy and bill</button><button id="modePharm">Pharmacy</button></div>
   <div class="where"><label id="siteLab">Working at <select id="siteSel"></select></label>
     <div id="rxLab" style="display:none;font-size:13px;color:var(--ink2)">Working at<div style="font-weight:700;color:var(--ink);font-size:15px;margin-top:4px">JoseyKay Pharmacy</div></div></div>
@@ -1589,7 +1589,7 @@ document.getElementById('view').addEventListener('input',e=>{const el=e.target,a
   burst.timer=setTimeout(()=>{const b=burst,x=document.getElementById(b.id);if(!x||!x.value.trim()||cur()!=={rxoScan:'rxout',nsScan:'nurse',rcvScan:'receive',ciScan:'checkin',cntScan:'count',rxScan:'rxin',opScan:'opening',xfScan:'transfer'}[b.id])return;
     if(b.n>=(b.id==='rxScan'?8:16)&&(b.last-b.t0)/b.n<40){ui.msg={};ACT[act]();save();rxSave();render()}},180)});
 // ---------- tell the person when a newer version is on the server, so no forced refresh is needed ----------
-const BUILD=33;const BASEBUILD=47;
+const BUILD=34;const BASEBUILD=47;
 function checkVersion(){if(!/^https?:$/.test(location.protocol)||!/github\.io$/.test(location.hostname))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.build>BUILD)document.getElementById('upd').hidden=false}).catch(()=>{})}
 document.getElementById('updBtn').addEventListener('click',()=>{save();rxSave();const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);if(LIVE.pending)LIVE.chain.then(go,go);else go()});
@@ -2097,6 +2097,43 @@ Object.assign(ACT,{
     if(src){src.qty+=q.qty;RX.packages=RX.packages.filter(x=>x!==q)}else{q.status='Received';delete q.out;delete q.qty0}if(ui.rxoLast===q.id)ui.rxoLast=null;
     rxLog('Check out undone',rxOutNm(q)+', lot '+q.lot+', put back (was '+was+')');say('rxq','ok','Undone. It is back on the pharmacy record.')}
 });
+// ==================== Phone camera scanning ====================
+// A "Use camera" button beside every scan box on a phone or tablet. Android Chrome reads codes itself; on an iPhone a reader kept beside this page (zxing.min.js) is loaded the first time.
+const CAM={stream:null,timer:0,det:null,target:'',last:'',lastT:0,busy:false,n:0};
+const camCan=()=>{try{return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&((window.matchMedia&&matchMedia('(pointer:coarse)').matches)||/[?&]camera=1/.test(location.search))}catch(e){return false}};
+function camButtons(){if(!camCan())return;try{document.querySelectorAll('#view input.scan').forEach(i=>{if(!i.id||(i.nextElementSibling&&i.nextElementSibling.dataset&&i.nextElementSibling.dataset.cam))return;const b=document.createElement('button');b.type='button';b.dataset.cam=i.id;b.textContent='Use camera';b.style.cssText='white-space:nowrap';i.insertAdjacentElement('afterend',b)})}catch(e){}}
+async function camDetector(){if(CAM.det)return CAM.det;
+  if('BarcodeDetector' in window){try{const f=await window.BarcodeDetector.getSupportedFormats();if(f.includes('data_matrix'))return CAM.det={kind:'native',d:new window.BarcodeDetector({formats:['data_matrix','code_128','ean_13','upc_a','qr_code'].filter(x=>f.includes(x))})}}catch(e){}}
+  if(!window.ZXing)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='zxing.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('The code reader could not be loaded. Check the internet connection.'));document.head.appendChild(sc)});
+  const Z=window.ZXing,h=new Map();h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.DATA_MATRIX,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.UPC_A]);h.set(Z.DecodeHintType.TRY_HARDER,true);return CAM.det={kind:'zxing',Z,h}}
+// Reads one picture. Tries it as it is, then with light and dark swapped, because some cartons print the code white on black.
+async function camRead(canvas,det){const ctx=canvas.getContext('2d',{willReadFrequently:true}),w=canvas.width,h=canvas.height;
+  if(det.kind==='native'){let r=await det.d.detect(canvas);if(r&&r.length)return r[0].rawValue;const im=ctx.getImageData(0,0,w,h),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=255-d[i];d[i+1]=255-d[i+1];d[i+2]=255-d[i+2]}ctx.putImageData(im,0,0);r=await det.d.detect(canvas);return r&&r.length?r[0].rawValue:''}
+  const Z=det.Z,d=ctx.getImageData(0,0,w,h).data,lum=new Uint8ClampedArray(w*h);for(let i=0,j=0;j<lum.length;i+=4,j++)lum[j]=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000;
+  for(const flip of [false,true]){try{let src=new Z.RGBLuminanceSource(lum,w,h);if(flip)src=src.invert();const rd=new Z.MultiFormatReader();rd.setHints(det.h);return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(src))).getText()}catch(e){}}return ''}
+function camClose(){clearTimeout(CAM.timer);CAM.timer=0;try{CAM.stream&&CAM.stream.getTracks().forEach(t=>t.stop())}catch(e){}CAM.stream=null;const b=document.getElementById('camBox');if(b)b.remove()}
+function camSay(kind,text){const e=document.getElementById('camMsg');if(e){e.textContent=text;e.style.background=kind==='bad'?'#b91c1c':kind==='warn'?'#b45309':kind==='ok'?'#15803d':'rgba(0,0,0,.6)'}}
+// Hands a read to the screen exactly as a handheld scanner would: into the scan box, then Enter.
+function camGive(text){const el=document.getElementById(CAM.target);if(!el)return false;el.value=String(text).replace(/^\x1d+/,'').replace(/\x1d/g,'<GS>');el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return true}
+async function camOpen(id){camClose();CAM.target=id;CAM.last='';CAM.n=0;const box=document.createElement('div');box.id='camBox';box.setAttribute('role','dialog');box.setAttribute('aria-label','Scan with the camera');
+  box.style.cssText='position:fixed;inset:0;z-index:9999;background:#000;color:#fff;display:flex;flex-direction:column;font:16px/1.4 system-ui,sans-serif';
+  box.innerHTML='<div style="position:relative;flex:1;min-height:0;overflow:hidden"><video id="camVid" playsinline autoplay muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)"></div></div><div id="camMsg" style="padding:12px 16px;text-align:center;font-weight:600;background:rgba(0,0,0,.6)">Starting the camera...</div><div style="display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#111"><button id="camLight" type="button" style="flex:1;min-height:48px;font:inherit;border-radius:10px;border:1px solid #666;background:#222;color:#fff" hidden>Light</button><button id="camDone" type="button" style="flex:2;min-height:48px;font:inherit;font-weight:700;border-radius:10px;border:0;background:#fff;color:#111">Done</button></div>';
+  document.body.appendChild(box);document.getElementById('camDone').onclick=camClose;
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});if(!document.getElementById('camBox')){st.getTracks().forEach(t=>t.stop());return}CAM.stream=st;const v=document.getElementById('camVid');v.srcObject=st;await v.play().catch(()=>{});
+    const tr=st.getVideoTracks()[0],caps=tr&&tr.getCapabilities?tr.getCapabilities():{};if(caps&&caps.torch){const lb=document.getElementById('camLight');let on=false;lb.hidden=false;lb.onclick=()=>{on=!on;tr.applyConstraints({advanced:[{torch:on}]}).catch(()=>{});lb.textContent=on?'Light off':'Light'}}
+    const det=await camDetector();camSay('','Hold the square code inside the box. Move closer until it is sharp.');const cv=document.createElement('canvas');
+    const tick=async()=>{if(!document.getElementById('camBox'))return;let wait=140;
+      try{if(v.readyState>=2&&v.videoWidth&&!CAM.busy){CAM.busy=true;const s=Math.round(Math.min(v.videoWidth,v.videoHeight)*.68),out=Math.min(s,900);cv.width=cv.height=out;cv.getContext('2d',{willReadFrequently:true}).drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,out,out);
+          const t=await camRead(cv,det);CAM.busy=false;
+          if(t&&!(t===CAM.last&&now()-CAM.lastT<4000)){CAM.last=t;CAM.lastT=now();CAM.n++;try{navigator.vibrate&&navigator.vibrate(70)}catch(e){}
+            if(!camGive(t)){camClose();return}
+            await new Promise(r=>setTimeout(r,200));const m=Object.values(ui.msg||{}).filter(x=>Array.isArray(x)&&x[1]).pop(),cls=m?m[0]:'ok';const pn=document.querySelector('#view .pname');camSay(cls,m?String(m[1]).slice(0,220):(pn?'Read: '+pn.innerText.trim().slice(0,80)+'. ':'Read. ')+'Scan the next one, or tap Done.');
+            if(!document.getElementById(CAM.target)||cls==='bad'&&document.querySelector('#view .card input:not(.scan)')){wait=1800}else wait=1300}}}
+      catch(e){CAM.busy=false}
+      CAM.timer=setTimeout(tick,wait)};tick()}
+  catch(e){const n=e&&e.name||'';camSay('bad',n==='NotAllowedError'||n==='SecurityError'?'The camera is blocked for this site. Allow camera access in the browser settings, then try again.':n==='NotFoundError'||n==='OverconstrainedError'?'No camera was found on this device.':'The camera could not be started: '+(e&&e.message||e))}}
+try{document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-cam]');if(b){e.preventDefault();camOpen(b.dataset.cam)}});addEventListener('hashchange',camClose)}catch(e){}
+{const _render=render;render=function(){_render.apply(this,arguments);camButtons()}}
 // the list of owned stock with no cost on file, as a sheet the pharmacy or clinic team can fill in from invoices. It holds no cost.
 function unpricedBook(){const r2d=v=>Math.round(v*100)/100,ncol=n=>/^\d{11}$/.test(n)?n:'Barcode '+(ITEM[n].gtin||''),nm=n=>ITEM[n].product+' '+ITEM[n].pack,B=t=>({b:t});
   const gs=group(costLines().filter(l=>l.c==null).sort((a,b)=>(COSTENT[a.ent]+'|'+nm(a.ndc)+'|'+a.ndc).localeCompare(COSTENT[b.ent]+'|'+nm(b.ndc)+'|'+b.ndc)),l=>l.ent+'|'+l.ndc);
